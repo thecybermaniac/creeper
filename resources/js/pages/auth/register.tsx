@@ -1,119 +1,69 @@
-import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import AuthLayout from '@/components/AuthLayout';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link } from '@inertiajs/react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 
-import InputError from '@/components/input-error';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AuthLayout from '@/layouts/auth-layout';
+import CustomButton from '@/components/CustomButton';
+import CustomInput from '@/components/CustomInput';
+import { Form } from '@/components/ui/form';
+import { ArrowRightIcon } from 'lucide-react';
 
-type RegisterForm = {
-    name: string;
-    email: string;
-    password: string;
-    password_confirmation: string;
-};
+const formSchema = z.object({
+    username: z.string().min(2).max(50),
+});
 
-export default function Register() {
-    const { data, setData, post, processing, errors, reset } = useForm<Required<RegisterForm>>({
-        name: '',
-        email: '',
-        password: '',
-        password_confirmation: '',
+const Register = () => {
+    // 1. Define your form.
+    const form = useForm<z.infer<typeof formSchema>>({
+        resolver: zodResolver(formSchema),
+        defaultValues: {
+            username: '',
+        },
     });
 
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(route('register'), {
-            onFinish: () => reset('password', 'password_confirmation'),
-        });
-    };
-
+    // 2. Define a submit handler.
+    function onSubmit(values: z.infer<typeof formSchema>) {
+        // Do something with the form values.
+        // ✅ This will be type-safe and validated.
+        console.log(values);
+    }
     return (
-        <AuthLayout title="Create an account" description="Enter your details below to create your account">
-            <Head title="Register" />
-            <form className="flex flex-col gap-6" onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Name</Label>
-                        <Input
-                            id="name"
-                            type="text"
-                            required
-                            autoFocus
-                            tabIndex={1}
-                            autoComplete="name"
-                            value={data.name}
-                            onChange={(e) => setData('name', e.target.value)}
-                            disabled={processing}
-                            placeholder="Full name"
-                        />
-                        <InputError message={errors.name} className="mt-2" />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email address</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            required
-                            tabIndex={2}
-                            autoComplete="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            disabled={processing}
-                            placeholder="email@example.com"
-                        />
-                        <InputError message={errors.email} />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="password">Password</Label>
-                        <Input
-                            id="password"
-                            type="password"
-                            required
-                            tabIndex={3}
-                            autoComplete="new-password"
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            disabled={processing}
-                            placeholder="Password"
-                        />
-                        <InputError message={errors.password} />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="password_confirmation">Confirm password</Label>
-                        <Input
-                            id="password_confirmation"
-                            type="password"
-                            required
-                            tabIndex={4}
-                            autoComplete="new-password"
-                            value={data.password_confirmation}
-                            onChange={(e) => setData('password_confirmation', e.target.value)}
-                            disabled={processing}
-                            placeholder="Confirm password"
-                        />
-                        <InputError message={errors.password_confirmation} />
-                    </div>
-
-                    <Button type="submit" className="mt-2 w-full" tabIndex={5} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        Create account
-                    </Button>
-                </div>
-
-                <div className="text-center text-sm text-muted-foreground">
+        <AuthLayout>
+            <div className="space-y-2">
+                <h1 className="font-display text-3xl font-bold">Create Account</h1>
+                <p className="font-medium text-muted">
                     Already have an account?{' '}
-                    <TextLink href={route('login')} tabIndex={6}>
+                    <Link href="/login" className="text-primary-foreground hover:underline">
                         Log in
-                    </TextLink>
-                </div>
-            </form>
+                    </Link>
+                </p>
+            </div>
+            <div className="form-container">
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <CustomInput formControl={form.control} name="fullname" placeholder="Full Name" />
+                        <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
+                        <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
+                        <p className='text-muted text-sm'>
+                            By clicking the “Create Account” button, you agree to Creeper's{' '}
+                            <Link href="/terms" className="text-primary-foreground hover:underline">
+                                terms of service
+                            </Link>{' '}
+                            and{' '}
+                            <Link href="/privacy" className="text-primary-foreground hover:underline">
+                                privacy policy
+                            </Link>
+                            .
+                        </p>
+                        <CustomButton type="submit" icon={<ArrowRightIcon className="w-[20px] scale-[1.5]" />}>
+                            Submit
+                        </CustomButton>
+                    </form>
+                </Form>
+            </div>
         </AuthLayout>
     );
-}
+};
+
+export default Register;

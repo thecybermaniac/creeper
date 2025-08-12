@@ -1,15 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Zen+Dots&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap');
+
 @import 'tailwindcss';
 
 @plugin 'tailwindcss-animate';
 
+@source "../js";
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Poppins', sans-serif;
+    --font-display: 'Zen Dots', sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -41,6 +45,7 @@
 
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-input-text: var(--input-text);
     --color-ring: var(--ring);
 
     --color-chart-1: var(--chart-1);
@@ -60,25 +65,26 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: #f8fafc;
+    --foreground: #101319;
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    --primary: #ff6600;
+    --primary-foreground: #ff914d;
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
+    --muted: #98a4b3;
     --muted-foreground: oklch(0.556 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
+    --input: #272b35;
+    --input-text: #bfbfbf;
+    --ring: #4e4e4e;
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
@@ -96,25 +102,26 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
+    --background: #101319;
+    --foreground: #f8fafc;
     --card: oklch(0.145 0 0);
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.145 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: #ff6600;
+    --primary-foreground: #ff914d;
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
+    --muted: #98a4b3;
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.396 0.141 25.723);
     --destructive-foreground: oklch(0.637 0.237 25.331);
     --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
+    --input: #272b35;
+    --input-text: #bfbfbf;
+    --ring: #4e4e4e;
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);
@@ -137,5 +144,67 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+
+    .remove-scrollbar::-webkit-scrollbar {
+        width: 0px;
+        height: 0px;
+        border-radius: 0px;
+        border-radius: 0px;
+    }
+
+    .remove-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .remove-scrollbar::-webkit-scrollbar-thumb {
+        background: transparent;
+        border-radius: 0px;
+    }
+
+    .remove-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: transparent;
+    }
+}
+
+@layer utilities {
+    .container {
+        @apply relative flex-1 overflow-y-auto px-[5%];
+    }
+
+    .sub-container {
+        @apply mx-auto flex size-full flex-col py-10;
+    }
+
+    .side-img {
+        @apply hidden h-full object-cover md:block;
+    }
+
+    .side-img-overlay-bg {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--background);
+        opacity: 0.9;
+        width: 100%;
+    }
+
+    .form-container {
+        @apply my-10 flex w-full flex-col gap-4;
+    }
+
+    .soundwave-animation {
+        animation: soundwave 1.2s infinite;
+    }
+
+    @keyframes soundwave {
+        0% {
+            transform: scaleY(0.4);
+            opacity: 0.7;
+        }
+        100% {
+            transform: scaleY(1);
+            opacity: 1;
+        }
     }
 }

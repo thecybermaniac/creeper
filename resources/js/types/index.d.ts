@@ -41,3 +41,12 @@ export interface User {
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
 }
+
+export interface FormFieldProps {
+    formControl: any;
+    name: string;
+    label?: string;
+    placeholder?: string;
+    description?: string;
+    secured?: boolean;
+}
