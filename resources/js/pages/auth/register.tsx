@@ -7,18 +7,45 @@ import { z } from 'zod';
 import CustomButton from '@/components/CustomButton';
 import CustomInput from '@/components/CustomInput';
 import { Form } from '@/components/ui/form';
-import { ArrowRightIcon } from 'lucide-react';
+import AuthDivider from '@/components/utilities/AuthDivider';
+import { GithubIcon } from 'lucide-react';
 
 const formSchema = z.object({
-    username: z.string().min(2).max(50),
+    fullname: z
+        .string({
+            message: 'Full name is required',
+        })
+        .min(2, { message: 'Full name must be at least 2 characters long' })
+        .max(50, { message: 'Full name must be at most 50 characters long' }),
+    email: z.email({ message: 'Invalid email address' }).max(100, { message: 'Email must be at most 100 characters long' }),
+    password: z
+        .string({
+            message: 'Password is required',
+        })
+        .min(8, {
+            message: 'Password must be at least 8 characters.',
+        })
+        .max(100, {
+            message: 'Password must be at most 100 characters.',
+        })
+        .regex(/[A-Z]/, {
+            message: 'Password must contain at least one uppercase letter.',
+        })
+        .regex(/[a-z]/, {
+            message: 'Password must contain at least one lowercase letter.',
+        })
+        .regex(/[0-9]/, {
+            message: 'Password must contain at least one number.',
+        }),
 });
 
 const Register = () => {
-    // 1. Define your form.
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            username: '',
+            fullname: '',
+            email: '',
+            password: '',
         },
     });
 
@@ -31,11 +58,11 @@ const Register = () => {
     return (
         <AuthLayout>
             <div className="space-y-2">
-                <h1 className="font-display text-3xl font-bold">Create Account</h1>
-                <p className="font-medium text-muted">
+                <h1 className="font-sans text-3xl font-bold">Create Account</h1>
+                <p className="font-semibold text-muted">
                     Already have an account?{' '}
-                    <Link href="/login" className="text-primary-foreground hover:underline">
-                        Log in
+                    <Link href="/login" className="underline">
+                        Sign In
                     </Link>
                 </p>
             </div>
@@ -45,20 +72,22 @@ const Register = () => {
                         <CustomInput formControl={form.control} name="fullname" placeholder="Full Name" />
                         <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
                         <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
-                        <p className='text-muted text-sm'>
+                        <CustomButton type="submit">Create Account</CustomButton>
+                        <AuthDivider />
+                        <CustomButton type="button" variant="secondary" icon={<GithubIcon className="scale-[1.5]" />} iconPosition="left">
+                            Continue with GitHub
+                        </CustomButton>
+                        <p className="text-center text-sm text-muted">
                             By clicking the “Create Account” button, you agree to Creeper's{' '}
-                            <Link href="/terms" className="text-primary-foreground hover:underline">
-                                terms of service
+                            <Link href="/terms" className="underline">
+                                Terms of Service
                             </Link>{' '}
                             and{' '}
-                            <Link href="/privacy" className="text-primary-foreground hover:underline">
-                                privacy policy
+                            <Link href="/privacy" className="underline">
+                                Privacy Policy
                             </Link>
-                            .
+                            , and to receive periodic emails from Creeper.
                         </p>
-                        <CustomButton type="submit" icon={<ArrowRightIcon className="w-[20px] scale-[1.5]" />}>
-                            Submit
-                        </CustomButton>
                     </form>
                 </Form>
             </div>

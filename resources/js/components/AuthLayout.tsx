@@ -10,11 +10,11 @@ const AuthLayout = ({ children }: { children: ReactNode }) => {
             <div className="relative">
                 <img src="/assets/images/auth-thumbnail.png" alt="Auth Thumbnail" height={1000} width={1000} className="side-img max-w-[100%]" />
                 <div className="side-img-overlay-bg"></div>
-                <div className="absolute top-0 bottom-0 flex h-full w-full flex-col items-center justify-between py-6 px-10">
+                <div className="absolute top-0 bottom-0 flex h-full w-full flex-col items-center justify-between px-10 py-6">
                     <Link href="/">
                         <img src="/assets/icons/logo-vertical.png" alt="Logo Vertical" className="" />
                     </Link>
-                    <h4 className="text-center font-sans text-xl font-medium mb-10">
+                    <h4 className="mb-10 text-center font-sans text-xl font-medium">
                         Create, train, and launch AI chatbots in minutes — no coding required. Engage your audience, automate tasks, and let your bot
                         do the talking.
                     </h4>

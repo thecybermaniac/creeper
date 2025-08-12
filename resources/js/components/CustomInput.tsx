@@ -1,9 +1,11 @@
 import { FormFieldProps } from '@/types';
-import { Eye } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './ui/form';
 import { Input } from './ui/input';
 
 const CustomInput = ({ formControl, name, label, placeholder, description, secured }: FormFieldProps) => {
+    const [showPassword, setShowPassword] = useState(false);
     return (
         <div className="relative">
             <FormField
@@ -18,6 +20,7 @@ const CustomInput = ({ formControl, name, label, placeholder, description, secur
                                 {...field}
                                 className="h-14 w-full border-2 border-ring bg-input px-4 placeholder:font-medium placeholder:text-input-text"
                                 autoComplete="off"
+                                type={!showPassword && secured ? 'password' : 'text'}
                             />
                         </FormControl>
                         {description && <FormDescription>{description}</FormDescription>}
@@ -26,8 +29,11 @@ const CustomInput = ({ formControl, name, label, placeholder, description, secur
                 )}
             />
             {secured && (
-                <div className="absolute top-0 right-0 flex h-full items-center justify-center pr-4">
-                    <Eye fontVariant="outline" size={20} />
+                <div
+                    className="absolute top-0 right-0 flex h-full cursor-pointer items-center justify-center pr-4"
+                    onClick={() => setShowPassword(!showPassword)}
+                >
+                    {!showPassword ? <Eye fontVariant="outline" size={20} /> : <EyeOff fontVariant="outline" size={20} />}
                 </div>
             )}
         </div>

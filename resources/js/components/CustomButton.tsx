@@ -4,7 +4,7 @@ import { Button } from './ui/button';
 
 const CustomButton = ({
     children,
-    loading = true,
+    loading,
     icon,
     iconPosition = 'right',
     ...props
@@ -12,9 +12,9 @@ const CustomButton = ({
     return (
         <Button
             {...props}
-            className={cn('flex h-14 w-full items-center justify-center gap-4', {
+            className={cn('flex h-14 w-full items-center justify-center gap-4 cursor-pointer', {
                 'flex-row-reverse': iconPosition === 'left',
-                "opacity-75": loading || props.disabled,
+                'opacity-75': loading || props.disabled,
             })}
         >
             {loading ? (
@@ -35,7 +35,7 @@ const CustomButton = ({
                 </div>
             ) : (
                 <>
-                    <span className="text-lg font-semibold">{children}</span>
+                    <span className="text-base font-bold">{children}</span>
                     {icon && <span className="flex-shrink-0">{icon}</span>}
                 </>
             )}
