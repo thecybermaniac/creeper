@@ -3,12 +3,12 @@ import { ReactNode } from 'react';
 
 const AuthLayout = ({ children }: { children: ReactNode }) => {
     return (
-        <div className="flex h-screen max-h-screen">
+        <div className="flex h-screen max-h-screen justify-center">
             <section className="remove-scrollbar container my-auto">
                 <div className="sub-container max-w-[496px]">{children}</div>
             </section>
-            <div className="relative">
-                <img src="/assets/images/auth-thumbnail.png" alt="Auth Thumbnail" height={1000} width={1000} className="side-img max-w-[100%]" />
+            <div className="relative hidden xl:block max-w-[50%]">
+                <img src="/assets/images/auth-thumbnail.png" alt="Auth Thumbnail" width={1000} height={1000} className="side-img max-w-[100%]" />
                 <div className="side-img-overlay-bg"></div>
                 <div className="absolute top-0 bottom-0 flex h-full w-full flex-col items-center justify-between px-10 py-6">
                     <Link href="/">

@@ -4,8 +4,56 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6d580901de64f9d577d8c139cea61306",
+    "content-hash": "74d8c3ba212f3f8c0c6a2ea3347c7519",
     "packages": [
+        {
+            "name": "bilalbaraz/supabase-laravel",
+            "version": "0.1.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/bilalbaraz/supabase-laravel.git",
+                "reference": "161f1cbeb2ea8ced59b7c7947078bf505a52295b"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/bilalbaraz/supabase-laravel/zipball/161f1cbeb2ea8ced59b7c7947078bf505a52295b",
+                "reference": "161f1cbeb2ea8ced59b7c7947078bf505a52295b",
+                "shasum": ""
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.7",
+                "php": "^8.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Bilalbaraz\\SupabaseLaravel\\SupabaseServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Bilalbaraz\\SupabaseLaravel\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Bilal Baraz",
+                    "email": "bilalbaraz@windowslive.com"
+                }
+            ],
+            "description": "Wrapper for Supabase",
+            "support": {
+                "issues": "https://github.com/bilalbaraz/supabase-laravel/issues",
+                "source": "https://github.com/bilalbaraz/supabase-laravel/tree/0.1.2"
+            },
+            "time": "2023-08-13T15:47:49+00:00"
+        },
         {
             "name": "brick/math",
             "version": "0.13.1",

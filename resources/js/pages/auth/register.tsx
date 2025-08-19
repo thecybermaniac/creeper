@@ -1,6 +1,6 @@
 import AuthLayout from '@/components/AuthLayout';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -9,9 +9,10 @@ import CustomInput from '@/components/CustomInput';
 import { Form } from '@/components/ui/form';
 import AuthDivider from '@/components/utilities/AuthDivider';
 import { GithubIcon } from 'lucide-react';
+import { useState } from 'react';
 
 const formSchema = z.object({
-    fullname: z
+    name: z
         .string({
             message: 'Full name is required',
         })
@@ -40,21 +41,30 @@ const formSchema = z.object({
 });
 
 const Register = () => {
+    const [isLoading, setIsLoading] = useState(false);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            fullname: '',
+            name: '',
             email: '',
             password: '',
         },
     });
 
-    // 2. Define a submit handler.
     function onSubmit(values: z.infer<typeof formSchema>) {
-        // Do something with the form values.
-        // ✅ This will be type-safe and validated.
-        console.log(values);
+        setIsLoading(true);
+        try {
+            router.post(route('register'), values, {
+                onSuccess: () => {
+                    router.visit(route('dashboard'));
+                },
+                onFinish: () => setIsLoading(false),
+            });
+        } catch (error) {
+            console.log(error);
+        }
     }
+
     return (
         <AuthLayout>
             <div className="space-y-2">
@@ -69,10 +79,12 @@ const Register = () => {
             <div className="form-container">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <CustomInput formControl={form.control} name="fullname" placeholder="Full Name" />
+                        <CustomInput formControl={form.control} name="name" placeholder="Full Name" />
                         <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
                         <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
-                        <CustomButton type="submit">Create Account</CustomButton>
+                        <CustomButton type="submit" loading={isLoading}>
+                            Create Account
+                        </CustomButton>
                         <AuthDivider />
                         <CustomButton type="button" variant="secondary" icon={<GithubIcon className="scale-[1.5]" />} iconPosition="left">
                             Continue with GitHub

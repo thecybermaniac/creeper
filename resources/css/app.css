@@ -141,7 +141,7 @@
     }
 
     body {
-        @apply bg-background text-foreground;
+        @apply bg-background text-foreground h-screen;
     }
 
     .remove-scrollbar::-webkit-scrollbar {
@@ -190,7 +190,7 @@
     .form-container {
         @apply my-10 flex w-full flex-col gap-4;
     }
-
+    
     .soundwave-animation {
         animation: soundwave 1.2s infinite;
     }

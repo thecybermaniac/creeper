@@ -1,6 +1,6 @@
 import AuthLayout from '@/components/AuthLayout';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -9,6 +9,7 @@ import CustomInput from '@/components/CustomInput';
 import { Form } from '@/components/ui/form';
 import AuthDivider from '@/components/utilities/AuthDivider';
 import { GithubIcon, Lock } from 'lucide-react';
+import { useState } from 'react';
 
 const formSchema = z.object({
     email: z.email({ message: 'Invalid email address' }).max(100, { message: 'Email must be at most 100 characters long' }),
@@ -33,7 +34,8 @@ const formSchema = z.object({
         }),
 });
 
-const Login = () => {
+const Login = ({ canResetPassword }: { canResetPassword: boolean }) => {
+    const [isLoading, setIsLoading] = useState(false);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -42,11 +44,18 @@ const Login = () => {
         },
     });
 
-    // 2. Define a submit handler.
     function onSubmit(values: z.infer<typeof formSchema>) {
-        // Do something with the form values.
-        // ✅ This will be type-safe and validated.
-        console.log(values);
+        setIsLoading(true);
+        try {
+            router.post(route('login'), values, {
+                onSuccess: () => {
+                    router.visit(route('dashboard')); // SPA redirect
+                },
+                onFinish: () => setIsLoading(false),
+            });
+        } catch (error) {
+            console.log(error);
+        }
     }
     return (
         <AuthLayout>
@@ -63,18 +72,29 @@ const Login = () => {
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
-                        <div className="text-end text-base text-foreground">
-                            <Link href="/" className="hover:underline">
-                                Forgotten Password?
-                            </Link>
-                        </div>
+                        {canResetPassword && (
+                            <div className="text-end text-base text-foreground">
+                                <Link href="/forgot-password" className="hover:underline">
+                                    Forgotten Password?
+                                </Link>
+                            </div>
+                        )}
+
                         <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
-                        <CustomButton type="submit">Sign In</CustomButton>
+                        <CustomButton type="submit" loading={isLoading}>
+                            Sign In
+                        </CustomButton>
                         <AuthDivider />
                         <CustomButton type="button" variant="secondary" icon={<GithubIcon className="scale-[1.5]" />} iconPosition="left">
                             Continue with GitHub
                         </CustomButton>
-                        <CustomButton type="button" variant="secondary" icon={<Lock className="scale-[1.5]" />} iconPosition="left" style={{ background: "#101319"}}>
+                        <CustomButton
+                            type="button"
+                            variant="secondary"
+                            icon={<Lock className="scale-[1.5]" />}
+                            iconPosition="left"
+                            style={{ background: '#101319' }}
+                        >
                             Continue with SSO
                         </CustomButton>
                         <p className="text-center text-sm text-muted">

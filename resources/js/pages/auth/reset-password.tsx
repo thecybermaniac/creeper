@@ -1,98 +1,121 @@
-import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import CustomButton from '@/components/CustomButton';
+import CustomInput from '@/components/CustomInput';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Form } from '@/components/ui/form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, router } from '@inertiajs/react';
+import { LockOpen } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import z from 'zod';
 
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AuthLayout from '@/layouts/auth-layout';
+const formSchema = z.object({
+    password: z
+        .string({
+            message: 'Password is required',
+        })
+        .min(8, {
+            message: 'Password must be at least 8 characters.',
+        })
+        .max(100, {
+            message: 'Password must be at most 100 characters.',
+        })
+        .regex(/[A-Z]/, {
+            message: 'Password must contain at least one uppercase letter.',
+        })
+        .regex(/[a-z]/, {
+            message: 'Password must contain at least one lowercase letter.',
+        })
+        .regex(/[0-9]/, {
+            message: 'Password must contain at least one number.',
+        }),
+});
 
-interface ResetPasswordProps {
-    token: string;
-    email: string;
-}
-
-type ResetPasswordForm = {
-    token: string;
-    email: string;
-    password: string;
-    password_confirmation: string;
-};
-
-export default function ResetPassword({ token, email }: ResetPasswordProps) {
-    const { data, setData, post, processing, errors, reset } = useForm<Required<ResetPasswordForm>>({
-        token: token,
-        email: email,
-        password: '',
-        password_confirmation: '',
+const ResetPassword = ({ token, email, status }: { token: string; email: string; status: string }) => {
+    const [isLoading, setIsLoading] = useState(false);
+    const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
+    const form = useForm<z.infer<typeof formSchema>>({
+        resolver: zodResolver(formSchema),
+        defaultValues: {
+            password: '',
+        },
     });
 
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(route('password.store'), {
-            onFinish: () => reset('password', 'password_confirmation'),
-        });
-    };
-
+    function onSubmit(values: z.infer<typeof formSchema>) {
+        setIsLoading(true);
+        try {
+            router.post(
+                route('password.store'),
+                {
+                    token,
+                    email,
+                    password: values.password,
+                },
+                {
+                    onSuccess: () => {
+                        setPasswordResetSuccess(true);
+                        setTimeout(() => {
+                            router.visit(route('login'), { method: 'get', replace: true });
+                        }, 4000);
+                    },
+                    onFinish: () => setIsLoading(false),
+                    onError: (error) => {
+                        setIsLoading(false);
+                        console.log(error);
+                    },
+                },
+            );
+        } catch (error) {
+            console.log(error);
+        }
+    }
     return (
-        <AuthLayout title="Reset password" description="Please enter your new password below">
-            <Head title="Reset password" />
-
-            <form onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            name="email"
-                            autoComplete="email"
-                            value={data.email}
-                            className="mt-1 block w-full"
-                            readOnly
-                            onChange={(e) => setData('email', e.target.value)}
-                        />
-                        <InputError message={errors.email} className="mt-2" />
+        <>
+            {!passwordResetSuccess && (
+                <div className="px-[10%]">
+                    <div className="mx-auto my-auto flex h-screen w-full max-w-[600px] flex-col items-center justify-center">
+                        <Link href="/">
+                            <img src="/assets/icons/logo-full.png" alt="logo" />
+                        </Link>
+                        <div className="form-container">
+                            <h1 className="text-center text-lg font-semibold text-muted">
+                                Now, create a new password. Please use something you can rememeber or write your password down somewhere.
+                            </h1>
+                            <Form {...form}>
+                                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                                    <CustomInput formControl={form.control} name="password" placeholder="New Password" secured />
+                                    <CustomButton type="submit" loading={isLoading}>
+                                        Create Password
+                                    </CustomButton>
+                                </form>
+                            </Form>
+                        </div>
                     </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="password">Password</Label>
-                        <Input
-                            id="password"
-                            type="password"
-                            name="password"
-                            autoComplete="new-password"
-                            value={data.password}
-                            className="mt-1 block w-full"
-                            autoFocus
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Password"
-                        />
-                        <InputError message={errors.password} />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="password_confirmation">Confirm password</Label>
-                        <Input
-                            id="password_confirmation"
-                            type="password"
-                            name="password_confirmation"
-                            autoComplete="new-password"
-                            value={data.password_confirmation}
-                            className="mt-1 block w-full"
-                            onChange={(e) => setData('password_confirmation', e.target.value)}
-                            placeholder="Confirm password"
-                        />
-                        <InputError message={errors.password_confirmation} className="mt-2" />
-                    </div>
-
-                    <Button type="submit" className="mt-4 w-full" disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        Reset password
-                    </Button>
                 </div>
-            </form>
-        </AuthLayout>
+            )}
+            {passwordResetSuccess && (
+                <div className="px-[10%]">
+                    <div className="mx-auto my-auto flex h-screen w-full max-w-[600px] flex-col items-center justify-center">
+                        <Link href="/">
+                            <img src="/assets/icons/logo-full.png" alt="logo" />
+                        </Link>
+                        <Card className="mt-10 w-full border-2 border-ring">
+                            <CardHeader className="flex flex-col items-center gap-4">
+                                <LockOpen color="#4e4e4e" size={50} />
+                                <h1 className="text-center text-3xl font-bold">Password Reset!</h1>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-center">
+                                    You have successful reset your password and can now use it to login. You will be redirected to the login page
+                                    shortly.
+                                </p>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            )}
+        </>
     );
-}
+};
+
+export default ResetPassword;

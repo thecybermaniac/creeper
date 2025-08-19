@@ -14,7 +14,7 @@ const CustomButton = ({
             {...props}
             className={cn('flex h-14 w-full items-center justify-center gap-4 cursor-pointer', {
                 'flex-row-reverse': iconPosition === 'left',
-                'opacity-75': loading || props.disabled,
+                'opacity-65': loading || props.disabled,
             })}
         >
             {loading ? (

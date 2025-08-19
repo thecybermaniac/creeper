@@ -1,14 +1,12 @@
 // Components
-import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import { FormEventHandler } from 'react';
-
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import AuthLayout from '@/layouts/auth-layout';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Link, useForm } from '@inertiajs/react';
+import { Mail } from 'lucide-react';
+import { FormEventHandler, useEffect, useState } from 'react';
 
 export default function VerifyEmail({ status }: { status?: string }) {
     const { post, processing } = useForm({});
+    const [localStatus, setLocalStatus] = useState(status);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -16,26 +14,45 @@ export default function VerifyEmail({ status }: { status?: string }) {
         post(route('verification.send'));
     };
 
+    useEffect(() => {
+        if (status) {
+            setLocalStatus(status);
+
+            const timer = setTimeout(() => {
+                setLocalStatus('');
+            }, 5000);
+
+            return () => clearTimeout(timer);
+        }
+    }, [status]);
+
     return (
-        <AuthLayout title="Verify email" description="Please verify your email address by clicking on the link we just emailed to you.">
-            <Head title="Email verification" />
-
-            {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address you provided during registration.
-                </div>
-            )}
-
-            <form onSubmit={submit} className="space-y-6 text-center">
-                <Button disabled={processing} variant="secondary">
-                    {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                    Resend verification email
-                </Button>
-
-                <TextLink href={route('logout')} method="post" className="mx-auto block text-sm">
-                    Log out
-                </TextLink>
-            </form>
-        </AuthLayout>
+        <div className="px-[10%]">
+            <div className="mx-auto my-auto flex h-screen w-full max-w-[600px] flex-col items-center justify-center">
+                <Link href="/">
+                    <img src="/assets/icons/logo-full.png" alt="logo" />
+                </Link>
+                <Card className="mt-10 w-full border-2 border-ring">
+                    <CardHeader className="flex flex-col items-center gap-4">
+                        <Mail color="#4e4e4e" size={50} />
+                        <h1 className="text-center text-3xl font-bold">Verify Email</h1>
+                    </CardHeader>
+                    <CardContent>
+                        {localStatus && (
+                            <div className="m-auto mb-4 w-fit rounded-lg bg-input/50 p-4 text-center">
+                                A new account verification email has been send successfully. Please check your inbox and follow the link to continue.
+                            </div>
+                        )}
+                        <p className="text-center">
+                            Your Creeper account has been created successfully. Verify the validity of your email by following the instructions sent
+                            to your email inbox. Didn't recieve it? Request for a{' '}
+                            <span className="cursor-pointer p-0 text-base text-primary hover:underline" onClick={submit}>
+                                resend.
+                            </span>
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
     );
 }
