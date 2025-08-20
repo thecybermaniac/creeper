@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import CustomButton from '@/components/CustomButton';
-import CustomInput from '@/components/CustomInput';
+import CustomInput, { FormFieldType } from '@/components/CustomInput';
 import { Form } from '@/components/ui/form';
 import AuthDivider from '@/components/utilities/AuthDivider';
 import { GithubIcon } from 'lucide-react';
@@ -79,9 +79,9 @@ const Register = () => {
             <div className="form-container">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <CustomInput formControl={form.control} name="name" placeholder="Full Name" />
-                        <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
-                        <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
+                        <CustomInput fieldType={FormFieldType.INPUT} formControl={form.control} name="name" placeholder="Full Name" />
+                        <CustomInput fieldType={FormFieldType.INPUT} formControl={form.control} name="email" placeholder="Email Address" />
+                        <CustomInput fieldType={FormFieldType.INPUT} formControl={form.control} name="password" placeholder="Password" secured />
                         <CustomButton type="submit" loading={isLoading}>
                             Create Account
                         </CustomButton>

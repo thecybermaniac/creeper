@@ -43,10 +43,16 @@ export interface User {
 }
 
 export interface FormFieldProps {
+    fieldType: string;
     formControl: any;
     name: string;
     label?: string;
     placeholder?: string;
+    icon?: any;
+    radioValues?: { item: string; icon?: any }[];
+    hideRadioButton?: boolean;
+    selectValues?: string[];
     description?: string;
     secured?: boolean;
+    className?: string;
 }

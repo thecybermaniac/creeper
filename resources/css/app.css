@@ -11,7 +11,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans: "Nunito", sans-serif;
+    --font-sans: 'Nunito', sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -141,7 +141,7 @@
     }
 
     body {
-        @apply bg-background text-foreground h-screen;
+        @apply h-screen bg-background text-foreground;
     }
 
     .remove-scrollbar::-webkit-scrollbar {
@@ -188,11 +188,19 @@
     }
 
     .form-container {
-        @apply my-10 flex w-full flex-col gap-4;
+        @apply my-10 flex w-full flex-col gap-5;
     }
-    
+
     .soundwave-animation {
         animation: soundwave 1.2s infinite;
+    }
+
+    .tab-indicator {
+        @apply h-2 w-40 cursor-pointer rounded-full bg-input;
+    }
+
+    .tab-trigger-active {
+        @apply bg-primary
     }
 
     @keyframes soundwave {
