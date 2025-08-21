@@ -11,11 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('user_meta_data', function (Blueprint $table) {
+        Schema::create('users_modification', function (Blueprint $table) {
             $table->id();
-            $table->integer("user_id");
-            $table->string("subscription_plan");
-            $table->integer("subscription_plan_id");
             $table->timestamps();
         });
     }
@@ -25,6 +22,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('user_meta_data');
+        Schema::dropIfExists('users_modification');
     }
 };

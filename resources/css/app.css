@@ -144,6 +144,15 @@
         @apply h-screen bg-background text-foreground;
     }
 
+    .scrollbar-hide {
+        -ms-overflow-style: none; /* IE & Edge */
+        scrollbar-width: none; /* Firefox */
+    }
+
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none; /* Chrome, Safari, Opera */
+    }
+
     .remove-scrollbar::-webkit-scrollbar {
         width: 0px;
         height: 0px;
@@ -200,7 +209,7 @@
     }
 
     .tab-trigger-active {
-        @apply bg-primary
+        @apply bg-primary;
     }
 
     @keyframes soundwave {

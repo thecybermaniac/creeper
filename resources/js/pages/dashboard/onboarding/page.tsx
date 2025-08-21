@@ -1,14 +1,51 @@
 import CustomButton from '@/components/CustomButton';
 import About from '@/components/onboarding/about';
+import CreateFirstChatbot from '@/components/onboarding/chatbot';
+import Organization from '@/components/onboarding/organization';
+import Plan, { SubscriptionPlanProps } from '@/components/onboarding/plan';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStepParam } from '@/hooks/use-step';
 import { Link } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useRef, useState } from 'react';
 
-const steps = ['account-type', 'step2', 'step3'];
+const steps = ['account-type', 'step2', 'step3', 'step4'];
 
-const Onboarding = () => {
+const Onboarding = ({ plans, user_id, email }: { plans: SubscriptionPlanProps[]; user_id: string | number; email: string }) => {
     const [currentStep, setStep] = useStepParam();
+    const [loading, isLoading] = useState(false);
+    const [formData, setFormData] = useState({
+        about: { accountType: 'business', businessName: '', businessTeamSize: '', brandName: '', brandCategory: '' },
+        organization: { organizationName: '', organizationDescription: '' },
+        chatbot: { chatbotName: '', chatbotTemplate: 'customer service' },
+        plan: {},
+    });
+
+    // store form refs
+    const formsRef = useRef<{ [key: string]: any }>({});
+    const planRef = useRef<{ triggerPayment: () => void }>(null);
+
+    const handleNext = async () => {
+        const form = formsRef.current[currentStep];
+        if (form) {
+            const isValid = await form.trigger(); // runs zod validation
+            if (!isValid) return; // stop if invalid
+        }
+
+        if (currentStep === 'account-type') setStep('step2');
+        else if (currentStep === 'step2') setStep('step3');
+        else if (currentStep === 'step3') setStep('step4');
+        else if (currentStep === 'step4') {
+            const allData = {
+                about: formsRef.current['account-type'].getValues(),
+                organization: formsRef.current['step2'].getValues(),
+                chatbot: formsRef.current['step3'].getValues(),
+            };
+            console.log('Submitting:', allData);
+
+            planRef.current?.triggerPayment();
+        }
+    };
 
     return (
         <div className="px-[10%]">
@@ -31,57 +68,73 @@ const Onboarding = () => {
                             ))}
                         </TabsList>
                         <span>
-                            {currentStep === 'step1' && 'Step 1/3'}
-                            {currentStep === 'step2' && 'Step 2/3'}
-                            {currentStep === 'step3' && 'Step 3/3'}
+                            {currentStep === 'step1' && 'Step 1/4'}
+                            {currentStep === 'step2' && 'Step 2/4'}
+                            {currentStep === 'step3' && 'Step 3/4'}
+                            {currentStep === 'step4' && 'Step 4/4'}
                         </span>
                     </div>
 
                     {/* Step 1 */}
                     <TabsContent value="account-type">
-                        <About />
+                        <About
+                            onFormReady={(form) => (formsRef.current['account-type'] = form)}
+                            defaultValues={formData.about}
+                            onChange={(values) => setFormData((prev) => ({ ...prev, about: values }))}
+                        />
                     </TabsContent>
 
                     {/* Step 2 */}
                     <TabsContent value="step2">
-                        <div>Change your password here.</div>
+                        <Organization
+                            onFormReady={(form) => (formsRef.current['step2'] = form)}
+                            defaultValues={formData.organization}
+                            onChange={(values) => setFormData((prev) => ({ ...prev, organization: values }))}
+                        />
                     </TabsContent>
 
                     {/* Step 3 */}
                     <TabsContent value="step3">
-                        <div>Final confirmation screen.</div>
+                        <CreateFirstChatbot
+                            onFormReady={(form) => (formsRef.current['step3'] = form)}
+                            defaultValues={formData.chatbot}
+                            onChange={(values) => setFormData((prev) => ({ ...prev, chatbot: values }))}
+                        />
+                    </TabsContent>
+                    <TabsContent value="step4">
+                        <Plan ref={planRef} plans={plans} user_id={user_id} email={email} />
                     </TabsContent>
                 </Tabs>
 
                 {/* Navigation buttons */}
                 <div className="mt-8 flex items-center justify-between">
+                    {currentStep !== 'account-type' && (
+                        <CustomButton
+                            type="button"
+                            variant="secondary"
+                            icon={<ArrowLeft className="h-4 w-4" />}
+                            style={{ width: '150px' }}
+                            iconPosition="left"
+                            onClick={() => {
+                                if (currentStep === 'step2') setStep('account-type');
+                                else if (currentStep === 'step3') setStep('step2');
+                                else if (currentStep === 'step4') setStep('step3');
+                            }}
+                            disabled={loading}
+                        >
+                            Previous
+                        </CustomButton>
+                    )}
                     <CustomButton
-                        type="button"
-                        variant="secondary"
-                        icon={<ArrowLeft className="h-4 w-4" />}
-                        style={{ width: '150px' }}
-                        iconPosition="left"
-                        onClick={() => {
-                            if (currentStep === 'step2') setStep('step1');
-                            else if (currentStep === 'step3') setStep('step2');
-                        }}
-                    >
-                        Previous
-                    </CustomButton>
-                    <CustomButton
+                        disabled={loading}
+                        loading={loading}
                         type="button"
                         icon={<ArrowRight className="h-4 w-4" />}
                         style={{ width: '150px' }}
-                        onClick={() => {
-                            if (currentStep === 'step1') setStep('step2');
-                            else if (currentStep === 'step2') setStep('step3');
-                        }}
+                        onClick={handleNext}
                     >
-                        Continue
+                        {currentStep !== 'step4' ? 'Continue' : 'Finish'}
                     </CustomButton>
-                </div>
-                <div className='absolute bottom-4 w-full'>
-                    <p className='text-center font-semibold text-muted'>Join thousands of developers and businesses creating intelligent chatbots with Creeper.</p>
                 </div>
             </div>
         </div>

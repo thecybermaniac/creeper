@@ -49,7 +49,7 @@ export interface FormFieldProps {
     label?: string;
     placeholder?: string;
     icon?: any;
-    radioValues?: { item: string; icon?: any }[];
+    radioValues?: { item: string; description?: string; icon?: any }[];
     hideRadioButton?: boolean;
     selectValues?: string[];
     description?: string;

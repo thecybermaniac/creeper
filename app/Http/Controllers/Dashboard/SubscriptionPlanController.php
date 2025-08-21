@@ -15,17 +15,6 @@ use Illuminate\Support\Str;
 
 class SubscriptionPlanController extends Controller
 {
-    // Show subscription plan page
-    public function render(): Response
-    {
-        $plans = SubscriptionPlan::orderBy("id", "ASC")->limit(3)->get();
-        return Inertia::render("dashboard/plan/page", [
-            "plans" => $plans,
-            "user_id" => Auth::id(),
-            "email" => Auth::user()->email
-        ]);
-    }
-
     // Initialize payment
     public function initialize(Request $request)
     {
@@ -34,7 +23,7 @@ class SubscriptionPlanController extends Controller
                 'email' => $request->email,
                 'amount' => $request->amount * 100,
                 'plan' => $request->plan_code,
-                'callback_url' => route("subscription.callback"),
+                'callback_url' => route("onboarding.subscription.callback"),
                 'metadata' => $request->metadata ?? ['user_id' => Auth::id()],
             ]);
 
@@ -83,14 +72,9 @@ class SubscriptionPlanController extends Controller
 
             $plan_slug = Str::slug($body['data']['metadata']['subscription_plan']);
 
-            return redirect()->route("subscription.status", ["status" => "successful", "plan" => $plan_slug]);
+            return redirect()->route("onboarding.subscription.status", ["status" => "successful", "plan" => $plan_slug]);
         }
 
         return response()->json(['status' => false, 'message' => 'Payment failed']);
-    }
-
-    public function status()
-    {
-        return Inertia::render("dashboard/plan/status");
     }
 }
