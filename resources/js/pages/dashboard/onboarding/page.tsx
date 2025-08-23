@@ -2,48 +2,109 @@ import CustomButton from '@/components/CustomButton';
 import About from '@/components/onboarding/about';
 import CreateFirstChatbot from '@/components/onboarding/chatbot';
 import Organization from '@/components/onboarding/organization';
-import Plan, { SubscriptionPlanProps } from '@/components/onboarding/plan';
+import { SubscriptionPlanProps } from '@/components/onboarding/plan';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStepParam } from '@/hooks/use-step';
-import { Link } from '@inertiajs/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, router } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { FormProvider, useForm } from 'react-hook-form';
+import z from 'zod';
 
-const steps = ['account-type', 'step2', 'step3', 'step4'];
+const steps = ['account-type', 'step2', 'step3'] as const;
+
+// (Optional) one schema for the whole wizard
+const schema = z.object({
+    about: z.object({
+        accountType: z.enum(['business', 'individual']),
+        businessName: z.string().min(1, 'Business name is required').optional(),
+        businessTeamSize: z.string().min(1, 'Business team size is required'),
+        brandName: z.string().optional(),
+        brandCategory: z.string().optional(),
+    }),
+    organization: z.object({
+        organizationName: z.string().min(1, 'Organization name is required'),
+        organizationDescription: z.string().optional(),
+    }),
+    chatbot: z.object({
+        chatbotName: z.string().min(1, 'Chatbot name is required'),
+        chatbotTemplate: z.string().min(1),
+    }),
+});
 
 const Onboarding = ({ plans, user_id, email }: { plans: SubscriptionPlanProps[]; user_id: string | number; email: string }) => {
-    const [currentStep, setStep] = useStepParam();
-    const [loading, isLoading] = useState(false);
-    const [formData, setFormData] = useState({
-        about: { accountType: 'business', businessName: '', businessTeamSize: '', brandName: '', brandCategory: '' },
-        organization: { organizationName: '', organizationDescription: '' },
-        chatbot: { chatbotName: '', chatbotTemplate: 'customer service' },
-        plan: {},
+    const form = useForm({
+        resolver: zodResolver(schema), // or omit if you validate manually
+        defaultValues: {
+            about: { accountType: 'business', businessName: '', businessTeamSize: '1-10', brandName: '', brandCategory: 'E-Commerce' },
+            organization: { organizationName: '', organizationDescription: '' },
+            chatbot: { chatbotName: '', chatbotTemplate: 'customer service' },
+        },
+        shouldUnregister: false, // keep values when fields are hidden/unmounted
     });
+    const [currentStep, setStep] = useStepParam();
+    const [loading, setLoading] = useState(false);
 
-    // store form refs
-    const formsRef = useRef<{ [key: string]: any }>({});
-    const planRef = useRef<{ triggerPayment: () => void }>(null);
+    const stepFields: Record<string, string[]> = {
+        'account-type': ['about.accountType', 'about.businessName', 'about.businessTeamSize', 'about.brandName', 'about.brandCategory'],
+        step2: ['organization.organizationName', 'organization.organizationDescription'],
+        step3: ['chatbot.chatbotName', 'chatbot.chatbotTemplate'],
+    };
+
+    // 👉 Local step that the UI uses; this lets the guard override the tab immediately
+    const [uiStep, setUiStep] = useState<(typeof steps)[number]>(currentStep as any);
+
+    // Keep local UI step in sync with URL step on first paint / changes
+    useLayoutEffect(() => {
+        setUiStep(currentStep as any);
+    }, [currentStep]);
+
+    // Guard: whenever UI step changes, validate all previous steps.
+    useEffect(() => {
+        (async () => {
+            if (uiStep === 'step2') {
+                const ok1 = await form.trigger(stepFields['account-type'], { shouldFocus: false });
+                if (!ok1) {
+                    setUiStep('account-type'); // fix the UI immediately
+                    setStep('account-type'); // sync URL/query param
+                    return;
+                }
+            }
+            if (uiStep === 'step3') {
+                const ok1 = await form.trigger(stepFields['account-type'], { shouldFocus: false });
+                if (!ok1) {
+                    setUiStep('account-type');
+                    setStep('account-type');
+                    return;
+                }
+                const ok2 = await form.trigger(stepFields['step2'], { shouldFocus: false });
+                if (!ok2) {
+                    setUiStep('step2');
+                    setStep('step2');
+                    return;
+                }
+            }
+        })();
+    }, [uiStep, form]);
 
     const handleNext = async () => {
-        const form = formsRef.current[currentStep];
-        if (form) {
-            const isValid = await form.trigger(); // runs zod validation
-            if (!isValid) return; // stop if invalid
-        }
+        const fields = stepFields[uiStep] ?? [];
+        const ok = await form.trigger(fields);
+        if (!ok) return;
 
-        if (currentStep === 'account-type') setStep('step2');
-        else if (currentStep === 'step2') setStep('step3');
-        else if (currentStep === 'step3') setStep('step4');
-        else if (currentStep === 'step4') {
-            const allData = {
-                about: formsRef.current['account-type'].getValues(),
-                organization: formsRef.current['step2'].getValues(),
-                chatbot: formsRef.current['step3'].getValues(),
-            };
-            console.log('Submitting:', allData);
-
-            planRef.current?.triggerPayment();
+        if (uiStep === 'account-type') {
+            setUiStep('step2');
+            setStep('step2'); // sync URL
+        } else if (uiStep === 'step2') {
+            setUiStep('step3');
+            setStep('step3'); // sync URL
+        } else if (uiStep === 'step3') {
+            const allData = form.getValues();
+            await router.post(route('onboarding.submit'), allData, {
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            });
         }
     };
 
@@ -59,52 +120,44 @@ const Onboarding = ({ plans, user_id, email }: { plans: SubscriptionPlanProps[];
                         <img src="/assets/icons/logo-full.png" alt="logo" className="h-20 w-20" />
                     </Link>
                 </div>
+                <FormProvider {...form}>
+                    <Tabs
+                        value={uiStep}
+                        onValueChange={(v) => {
+                            setUiStep(v as any); // update UI immediately
+                            setStep(v as any);
+                        }}
+                        className="mt-10 w-full"
+                    >
+                        <div className="flex items-center justify-between">
+                            <TabsList className="flex gap-2 bg-transparent">
+                                {steps.map((s) => (
+                                    <TabsTrigger key={s} value={s} disabled className="tab-indicator" />
+                                ))}
+                            </TabsList>
+                            <span>
+                                {currentStep === 'account-type' && 'Step 1/3'}
+                                {currentStep === 'step2' && 'Step 2/3'}
+                                {currentStep === 'step3' && 'Step 3/3'}
+                            </span>
+                        </div>
 
-                <Tabs value={currentStep} onValueChange={setStep} className="mt-10 w-full">
-                    <div className="flex items-center justify-between">
-                        <TabsList className="flex gap-2 bg-transparent">
-                            {steps.map((s) => (
-                                <TabsTrigger key={s} value={s} disabled className="tab-indicator" />
-                            ))}
-                        </TabsList>
-                        <span>
-                            {currentStep === 'step1' && 'Step 1/4'}
-                            {currentStep === 'step2' && 'Step 2/4'}
-                            {currentStep === 'step3' && 'Step 3/4'}
-                            {currentStep === 'step4' && 'Step 4/4'}
-                        </span>
-                    </div>
+                        {/* Step 1 */}
+                        <TabsContent value="account-type" forceMount hidden={uiStep !== 'account-type'}>
+                            <About />
+                        </TabsContent>
 
-                    {/* Step 1 */}
-                    <TabsContent value="account-type">
-                        <About
-                            onFormReady={(form) => (formsRef.current['account-type'] = form)}
-                            defaultValues={formData.about}
-                            onChange={(values) => setFormData((prev) => ({ ...prev, about: values }))}
-                        />
-                    </TabsContent>
+                        {/* Step 2 */}
+                        <TabsContent value="step2" forceMount hidden={uiStep !== 'step2'}>
+                            <Organization />
+                        </TabsContent>
 
-                    {/* Step 2 */}
-                    <TabsContent value="step2">
-                        <Organization
-                            onFormReady={(form) => (formsRef.current['step2'] = form)}
-                            defaultValues={formData.organization}
-                            onChange={(values) => setFormData((prev) => ({ ...prev, organization: values }))}
-                        />
-                    </TabsContent>
-
-                    {/* Step 3 */}
-                    <TabsContent value="step3">
-                        <CreateFirstChatbot
-                            onFormReady={(form) => (formsRef.current['step3'] = form)}
-                            defaultValues={formData.chatbot}
-                            onChange={(values) => setFormData((prev) => ({ ...prev, chatbot: values }))}
-                        />
-                    </TabsContent>
-                    <TabsContent value="step4">
-                        <Plan ref={planRef} plans={plans} user_id={user_id} email={email} />
-                    </TabsContent>
-                </Tabs>
+                        {/* Step 3 */}
+                        <TabsContent value="step3" forceMount hidden={uiStep !== 'step3'}>
+                            <CreateFirstChatbot />
+                        </TabsContent>
+                    </Tabs>
+                </FormProvider>
 
                 {/* Navigation buttons */}
                 <div className="mt-8 flex items-center justify-between">
@@ -133,7 +186,7 @@ const Onboarding = ({ plans, user_id, email }: { plans: SubscriptionPlanProps[];
                         style={{ width: '150px' }}
                         onClick={handleNext}
                     >
-                        {currentStep !== 'step4' ? 'Continue' : 'Finish'}
+                        {currentStep !== 'step3' ? 'Continue' : 'Finish'}
                     </CustomButton>
                 </div>
             </div>

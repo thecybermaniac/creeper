@@ -11,16 +11,14 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix("/dashboard")->group(function () {
-        Route::get('/', function () {
-            return Inertia::render('dashboard');
-        })->name('dashboard');
-        Route::prefix("/onboarding")->name("onboarding.")->group(function () {
-            Route::get('/', [OnboardingController::class, "render"])->name("onboarding");
-            Route::prefix("plan-subscription")->name("subscription.")->group(function () {
-                Route::post("/initialize", [SubscriptionPlanController::class, "initialize"])->name("initialize");
-                Route::get("/callback", [SubscriptionPlanController::class, "callback"])->name("callback");
-                Route::get("/status", [OnboardingController::class, "status"])->name("status");
-            });
+        Route::middleware("onboarded")->group(function () {
+            Route::get('/', function () {
+                return Inertia::render('dashboard');
+            })->name('dashboard');
+        });
+        Route::prefix("/onboarding")->middleware("not-onboarded")->name("onboarding.")->group(function () {
+            Route::get('/', [OnboardingController::class, "render"])->name("main");
+            Route::post('/', [OnboardingController::class, "store"])->name("submit");
         });
     });
 });

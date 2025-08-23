@@ -56,23 +56,7 @@ class SubscriptionPlanController extends Controller
         $data = $body['data'];
 
         if ($data['status'] === 'success') {
-            $userMetaData = UserMetaData::where("user_id", Auth::id())->first();
-
-            if ($userMetaData) {
-                $userMetaData->subscription_plan = $body['data']['metadata']['subscription_plan'];
-                $userMetaData->subscription_plan_id = $body['data']['metadata']['subscription_plan_id'];
-                $userMetaData->save();
-            } else {
-                UserMetaData::create([
-                    "user_id" => Auth::id(),
-                    "subscription_plan" => $body['data']['metadata']['subscription_plan'],
-                    "subscription_plan_id" => $body['data']['metadata']['subscription_plan_id']
-                ]);
-            }
-
-            $plan_slug = Str::slug($body['data']['metadata']['subscription_plan']);
-
-            return redirect()->route("onboarding.subscription.status", ["status" => "successful", "plan" => $plan_slug]);
+            return response()->json(['status' => true, 'message' => 'Payment Successful']);
         }
 
         return response()->json(['status' => false, 'message' => 'Payment failed']);
