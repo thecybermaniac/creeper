@@ -186,7 +186,7 @@ const CustomInput = (props: FormFieldProps) => {
                 name={name}
                 render={({ field }) => (
                     <FormItem>
-                        {label && <FormLabel className="text-md font-medium !text-input-text">{label}</FormLabel>}
+                        {label && <FormLabel className="text-md font-medium !text-foreground">{label}</FormLabel>}
                         <RenderField field={field} props={props} secured={showPassword} />
                         {description && <FormDescription>{description}</FormDescription>}
                         <FormMessage />

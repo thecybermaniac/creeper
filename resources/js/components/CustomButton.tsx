@@ -6,15 +6,18 @@ const CustomButton = ({
     children,
     loading,
     icon,
+    className,
     iconPosition = 'right',
     ...props
-}: React.ComponentProps<typeof Button> & { loading?: boolean; icon?: React.ReactNode; iconPosition?: 'left' | 'right' }) => {
+}: React.ComponentProps<typeof Button> & { loading?: boolean; icon?: any; className?: string; iconPosition?: 'left' | 'right' }) => {
+    const Icon = icon;
     return (
         <Button
             {...props}
             className={cn('flex h-14 w-full items-center justify-center gap-4 cursor-pointer', {
                 'flex-row-reverse': iconPosition === 'left',
                 'opacity-65': loading || props.disabled,
+                className
             })}
         >
             {loading ? (
@@ -36,7 +39,7 @@ const CustomButton = ({
             ) : (
                 <>
                     <span className="text-base font-bold">{children}</span>
-                    {icon && <span className="flex-shrink-0">{icon}</span>}
+                    {icon && <span className="flex-shrink-0"><Icon /></span>}
                 </>
             )}
         </Button>

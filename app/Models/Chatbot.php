@@ -8,9 +8,8 @@ class Chatbot extends Model
 {
     protected $fillable = [
         "user_id",
-        "organization_id",
         "name",
         "slug",
-        "template"
+        'avatar_url'
     ];
 }

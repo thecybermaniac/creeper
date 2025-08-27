@@ -41,6 +41,10 @@
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
 
+    --color-draft: var(--draft);
+    --color-online: var(--online);
+    --color-training: var(--training);
+
     --color-border: var(--border);
     --color-input: var(--input);
     --color-input-text: var(--input-text);
@@ -83,6 +87,12 @@
     --input: #272b35;
     --input-text: #bfbfbf;
     --ring: #4e4e4e;
+
+    /* Technical status colors */
+    --online: hsl(142, 71%, 45%);
+    --draft: hsl(215, 15%, 45%);
+    --training: hsl(45, 93%, 58%);
+
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
@@ -120,6 +130,12 @@
     --input: #272b35;
     --input-text: #bfbfbf;
     --ring: #4e4e4e;
+
+    /* Technical status colors */
+    --online: hsl(142, 71%, 45%);
+    --draft: hsl(215, 15%, 45%);
+    --training: hsl(45, 93%, 58%);
+
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);

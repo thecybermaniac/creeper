@@ -13,4 +13,9 @@ class Organization extends Model
         "description",
         "subscriptionPlan"
     ];
+
+    public function chatbots()
+    {
+        return $this->hasMany(Chatbot::class, 'organization_id', 'id');
+    }
 }

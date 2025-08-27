@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import CustomButton from '@/components/CustomButton';
-import CustomInput from '@/components/CustomInput';
+import CustomInput, { FormFieldType } from '@/components/CustomInput';
 import { Form } from '@/components/ui/form';
 import AuthDivider from '@/components/utilities/AuthDivider';
 import { GithubIcon, Lock } from 'lucide-react';
@@ -71,7 +71,7 @@ const Login = ({ canResetPassword }: { canResetPassword: boolean }) => {
             <div className="form-container">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <CustomInput formControl={form.control} name="email" placeholder="Email Address" />
+                        <CustomInput fieldType={FormFieldType.INPUT} formControl={form.control} name="email" placeholder="Email Address" />
                         {canResetPassword && (
                             <div className="text-end text-base text-foreground">
                                 <Link href="/forgot-password" className="hover:underline">
@@ -80,7 +80,7 @@ const Login = ({ canResetPassword }: { canResetPassword: boolean }) => {
                             </div>
                         )}
 
-                        <CustomInput formControl={form.control} name="password" placeholder="Password" secured />
+                        <CustomInput fieldType={FormFieldType.INPUT} formControl={form.control} name="password" placeholder="Password" secured />
                         <CustomButton type="submit" loading={isLoading}>
                             Sign In
                         </CustomButton>

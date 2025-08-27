@@ -1,15 +1,14 @@
-import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-const IconButton = ({ icon, content, handleClick }: { icon: any; content: string; handleClick: () => void }) => {
+const IconButton = ({ icon, content, className, handleClick }: { icon: any; content: string; className?: string; handleClick: () => void }) => {
     const Icon = icon;
     return (
-        <div className="border-ring nth-[1]:border-r-2 hover:opacity-75 cursor-pointer">
+        <div className={`cursor-pointer border-ring py-2 px-3 hover:bg-ring/40 rounded-lg ${className}`}>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <Button variant="outline" onClick={handleClick}>
-                        <Icon />
-                    </Button>
+                    <div onClick={handleClick}>
+                        <Icon className="h-4 w-4" />
+                    </div>
                 </TooltipTrigger>
                 <TooltipContent>
                     <p>{content}</p>

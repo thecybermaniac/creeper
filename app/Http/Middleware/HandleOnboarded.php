@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Chatbot;
 use App\Models\UserMetaData;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,9 +24,9 @@ class HandleOnboarded
             return redirect()->route('login');
         }
 
-        $userMetaData = UserMetaData::where("user_id", $userId)->first();
+        $chatbot = Chatbot::where("user_id", $userId)->first();
 
-        if (!$userMetaData) {
+        if (!$chatbot) {
             return redirect()->route("onboarding.main");
         }
 
