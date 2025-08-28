@@ -1,77 +1,84 @@
 import AppHeader from '@/components/AppHeader';
 import CustomButton from '@/components/CustomButton';
 import CustomInput, { FormFieldType } from '@/components/CustomInput';
+import FileDropzone from '@/components/FileDropzone';
 import { Form } from '@/components/ui/form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from '@inertiajs/react';
+import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import z from 'zod';
 
 const formSchema = z.object({
-    organizationName: z
-        .string({ message: 'Organization name is required' })
-        .max(100, { message: 'Organization name must be at most 100 characters long' }),
-    organizationDescription: z.string().max(1000, { message: 'Organization description must be at most 1000 characters long' }).optional(),
+    chatbotName: z.string().min(2, { message: 'Chatbot name is required' }),
 });
 
-const CreateOrganization = () => {
+const CreateChatbot = () => {
     const [isLoading, setIsLoading] = useState(false);
+    const [file, setFile] = useState<File | null>(null);
+
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            organizationName: '',
-            organizationDescription: '',
+            chatbotName: '',
         },
     });
 
     function onSubmit(values: z.infer<typeof formSchema>) {
         setIsLoading(true);
-        try {
-            router.post(route('dashboard.organizations.store'), values, {
-                onSuccess: () => {
-                    router.visit(route('dashboard.organizations'));
-                },
-                onFinish: () => setIsLoading(false),
-            });
-        } catch (error) {
-            console.log(error);
+
+        const formData = new FormData();
+        formData.append('chatbotName', values.chatbotName);
+        if (file) {
+            formData.append('image', file);
         }
+        console.log(formData.get('chatbotName'));
+        router.post(route('dashboard.chatbots.store'), formData, {
+            forceFormData: true, // required for file uploads
+            onSuccess: () => {
+                router.visit(route('dashboard'));
+            },
+            onFinish: () => setIsLoading(false),
+            onError: (error) => {
+                console.log(error);
+            },
+        });
     }
 
     return (
         <>
-            <AppHeader links={[{ name: 'Organizations', href: route('dashboard.organizations') }, { name: 'Create Organization' }]} />
-            <div className="mx-auto mt-10 flex max-w-[1200px] flex-col gap-5">
-                <div className="flex w-full items-center justify-between">
-                    <h1 className="text-3xl font-bold">New Organization</h1>
-                </div>
-                <div className="form-container">
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <CustomInput
-                                fieldType={FormFieldType.INPUT}
-                                formControl={form.control}
-                                name="organizationName"
-                                label="Organization Name"
-                                placeholder="Eg. Chatbot Organization"
-                            />
-                            <CustomInput
-                                fieldType={FormFieldType.TEXTAREA}
-                                formControl={form.control}
-                                name="organizationDescription"
-                                label="Organization Description (Optional)"
-                                placeholder="Eg. I am an event chatbot organization"
-                            />
-                            <CustomButton type="submit" disabled={isLoading} loading={isLoading}>
-                                Create Organization
-                            </CustomButton>
-                        </form>
-                    </Form>
+        <AppHeader links={[{name: "Chatbots", href: route('dashboard.chatbots')}, { name: 'Create Chatbot' }]} />
+            <div className="px-[10%]">
+                <div className="relative mx-auto my-10 flex w-full max-w-[1200px] flex-col justify-center">
+                    <div className="space-y-2">
+                        <h1 className="font-sans text-3xl font-bold">New Chatbot</h1>
+                        <p className="font-semibold text-muted">Create a new Creeper chatbot.</p>
+                    </div>
+                    <div className="form-container">
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                                <CustomInput
+                                    fieldType={FormFieldType.INPUT}
+                                    formControl={form.control}
+                                    name="chatbotName"
+                                    label="Chatbot Name"
+                                    placeholder="Example Bot"
+                                />
+
+                                {/* Dropzone */}
+                                <FileDropzone file={file} onFileChange={setFile} label="Chatbot Avatar" />
+
+                                <CustomButton type="submit" disabled={isLoading} loading={isLoading} icon={PlusIcon}>
+                                    Create Chatbot
+                                </CustomButton>
+                            </form>
+                        </Form>
+                    </div>
                 </div>
             </div>
         </>
     );
 };
 
-export default CreateOrganization;
+export default CreateChatbot;

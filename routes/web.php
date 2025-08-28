@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Dashboard\ChatbotController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
 use App\Http\Controllers\Dashboard\OnboardingController;
 use App\Http\Controllers\Dashboard\OrganizationsController;
@@ -19,8 +20,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware("onboarded")->name("dashboard.")->group(function () {
             Route::prefix("/chatbots")->group(function () {
                 Route::get('/', [ChatbotsController::class, "view"])->name('chatbots');
-                Route::get('/new', [ChatbotsController::class, "createView"])->name('chatbots.create');
-                Route::post('/new', [ChatbotsController::class, "create"])->name('chatbots.store');
+                Route::get('/new', [ChatbotsController::class, "create"])->name('chatbots.create');
+                Route::post('/new', [ChatbotsController::class, "store"])->name('chatbots.store');
+                Route::prefix("/{chatbot}")->group(function () {
+                    Route::get('/', [ChatbotController::class, "show"])->name('chatbots.show');
+                    Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
+                    Route::post('/edit', [ChatbotController::class, "update"])->name('chatbots.update');
+                    Route::delete('/', [ChatbotController::class, "destroy"])->name('chatbots.delete');
+                });
             });
         });
         Route::prefix("/onboarding")->middleware("not-onboarded")->name("onboarding.")->group(function () {

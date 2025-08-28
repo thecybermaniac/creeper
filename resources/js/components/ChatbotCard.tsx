@@ -10,7 +10,7 @@ const ChatbotCard = ({ bot }: { bot: any }) => {
         <Card key={bot.id} className="hover:shadow-glow/20 group border-ring bg-input/30 transition-all duration-300 hover:border-primary/20">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <div className="flex items-center gap-3">
-                    <img src={bot.avatar_url} alt="bot profile" className="h-10 w-10 rounded-full" />
+                    <img src={bot.avatar_url ? bot.avatar_url : '/assets/images/avatar.png'} alt="bot profile" className="h-10 w-10 rounded-full" />
                     <CardTitle className="text-lg font-semibold text-foreground">{bot.name}</CardTitle>
                 </div>
 
@@ -77,10 +77,10 @@ const ChatbotCard = ({ bot }: { bot: any }) => {
                         asChild
                         onClick={() => router.get(route('dashboard.organizations.edit', bot.id))}
                     >
-                        <Link href={`/bot/overview?id=${bot.id}`}>
+                        <Button onClick={() => router.get(route("dashboard.chatbots.show", { chatbot: bot.slug }))}>
                             <Settings className="h-3 w-3" />
                             Manage
-                        </Link>
+                        </Button>
                     </Button>
                 </div>
             </CardContent>
