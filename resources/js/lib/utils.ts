@@ -7,12 +7,10 @@ export function cn(...inputs: ClassValue[]) {
 
 export const getStatusText = (status: string) => {
     switch (status) {
-        case 'online':
-            return 'Online';
-        case 'draft':
-            return 'Draft';
-        case 'training':
-            return 'Training';
+        case 'development':
+            return 'Development';
+        case 'production':
+            return 'Production';
         default:
             return 'Unknown';
     }

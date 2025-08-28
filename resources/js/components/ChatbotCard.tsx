@@ -25,7 +25,7 @@ const ChatbotCard = ({ bot }: { bot: any }) => {
                     <div className="flex items-center gap-2">
                         <div
                             className={`h-2 w-2 animate-pulse rounded-full ${
-                                bot.status === 'online' ? 'bg-online' : bot.status === 'training' ? 'bg-training' : 'bg-draft'
+                                bot.status === 'production' ? 'bg-online' : 'bg-draft'
                             }`}
                         />
                         <span className="text-sm font-medium text-foreground">{getStatusText(bot.status)}</span>
