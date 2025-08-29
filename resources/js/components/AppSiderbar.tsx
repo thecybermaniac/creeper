@@ -2,7 +2,6 @@ import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
 import { BarChart3, Bot, Brush, ChevronRight, Database, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
 
-
 export const AppSiderbar = () => {
     const location = usePage();
     const bot = location.url.split('/')[3];
@@ -19,7 +18,7 @@ export const AppSiderbar = () => {
     ];
 
     return (
-        <div className="flex h-[calc(100vh-4rem)] w-64 flex-col border-r border-input bg-background">
+        <div className="fixed z-10 flex h-screen w-64 flex-col border-r border-input bg-background">
             <nav className="flex-1 p-4">
                 <ul className="space-y-2">
                     {chatbotMenuItems.map((item) => {

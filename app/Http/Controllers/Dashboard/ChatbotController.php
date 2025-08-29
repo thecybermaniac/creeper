@@ -17,4 +17,13 @@ class ChatbotController extends Controller
             'botStatus' => $chatbot->status,
         ]);
     }
+
+    public function trainingView($slug)
+    {
+        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+        return Inertia::render("dashboard/chatbot/training/page", [
+            'botName' => $chatbot->name,
+            'botStatus' => $chatbot->status,
+        ]);
+    }
 }

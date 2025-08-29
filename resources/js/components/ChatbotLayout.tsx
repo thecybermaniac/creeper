@@ -7,9 +7,9 @@ const ChatbotLayout = ({ children, botName, botStatus }: { children: React.React
         <div className="min-h-screen bg-background">
             <AppHeader links={[{ name: 'Chatbots', href: route("dashboard.chatbots") }, { name: botName }]} isChatbot botStatus={botStatus} />
 
-            <div className="flex">
+            <div className="flex mt-14">
                 <AppSiderbar />
-                <main className="flex-1 p-8">{children}</main>
+                <main className="flex-1 ml-64 p-8">{children}</main>
             </div>
         </div>
     );
