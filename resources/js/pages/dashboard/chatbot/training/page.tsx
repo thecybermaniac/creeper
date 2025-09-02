@@ -1,12 +1,15 @@
 import ChatbotLayout from '@/components/ChatbotLayout';
+import ImportForm from '@/components/forms/ImportForm';
+import UploadForm from '@/components/forms/UploadForm';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { usePagination } from '@/components/utilities/Paginator';
+import { formatFileSize, formatRelativeTime, getTotalSize } from '@/lib/utils';
 import { AlertCircle, CheckCircle, Clock, Database, FileText, Globe, MoreVertical, Upload, Zap } from 'lucide-react';
 import { useState } from 'react';
 
-const TrainingPage = ({ botName, botStatus }: { botName: string; botStatus: string }) => {
+const TrainingPage = ({ botName, botStatus, slug, knowledgeBases }: { botName: string; botStatus: string; slug: string; knowledgeBases: any[] }) => {
     const [sheetOpen, setSheetOpen] = useState({ status: false, sheet: '' });
     const trainingData = [
         {
@@ -63,6 +66,9 @@ const TrainingPage = ({ botName, botStatus }: { botName: string; botStatus: stri
                 return <FileText className="h-4 w-4 text-primary" />;
         }
     };
+
+    const { page, maxPage, paginatedItems, nextPage, prevPage, setPage } = usePagination(knowledgeBases, 5);
+
     return (
         <ChatbotLayout botName={botName} botStatus={botStatus}>
             <div className="mb-8 flex items-center justify-between">
@@ -76,23 +82,6 @@ const TrainingPage = ({ botName, botStatus }: { botName: string; botStatus: stri
                     Retrain Bot
                 </Button>
             </div>
-
-            {/* Training Status */}
-            <Card className="mb-8 border-border bg-card">
-                <CardHeader>
-                    <CardTitle>Training Progress</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-foreground">Model Training</span>
-                            <span className="text-sm text-muted-foreground">85% complete</span>
-                        </div>
-                        <Progress value={85} className="w-full" />
-                        <p className="text-sm text-muted-foreground">Estimated time remaining: 5 minutes</p>
-                    </div>
-                </CardContent>
-            </Card>
 
             {/* Upload Options */}
             <Card className="mb-8 border-border bg-card">
@@ -129,66 +118,95 @@ const TrainingPage = ({ botName, botStatus }: { botName: string; botStatus: stri
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                        {trainingData.map((data) => (
-                            <div key={data.id} className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-4">
-                                <div className="flex items-center gap-4">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">
-                                        {getTypeIcon(data.type)}
+                        {paginatedItems.map((data, index) => {
+                            return (
+                                <div key={index} className="flex items-center justify-between p-4 rounded-lg border border-border bg-muted/20">
+                                    <div className="flex items-center gap-4">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">{getTypeIcon('')}</div>
+                                        <div>
+                                            <h3 className="font-medium text-foreground">{data.title}</h3>
+                                            <p className="text-sm text-muted-foreground capitalize">
+                                                {data.entries[0].size ? formatFileSize(getTotalSize(data.entries)) : 'N/A'} •{' '}
+                                                {formatRelativeTime(data.created_at)}
+                                            </p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <h3 className="font-medium text-foreground">{data.name}</h3>
-                                        <p className="text-sm text-muted-foreground">
-                                            {data.size} • {data.lastUpdated}
-                                        </p>
-                                        {data.status === 'processing' && (
-                                            <div className="mt-2">
-                                                <Progress value={data.progress} className="h-2 w-32" />
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
 
-                                <div className="flex items-center gap-4">
-                                    <div className="flex items-center gap-2">
-                                        {getStatusIcon(data.status)}
-                                        <span className="text-sm text-foreground capitalize">{data.status}</span>
+                                    <div className="flex items-center gap-4">
+                                        <Button variant="ghost" size="sm">
+                                            <MoreVertical className="h-4 w-4" />
+                                        </Button>
                                     </div>
-                                    <Button variant="ghost" size="sm">
-                                        <MoreVertical className="h-4 w-4" />
-                                    </Button>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </CardContent>
             </Card>
 
+            {/* Pagination controls */}
+            {knowledgeBases.length > 5 && (
+                <div className="mt-6 flex justify-start gap-2">
+                    <button
+                        onClick={prevPage}
+                        disabled={page === 1}
+                        className="cursor-pointer px-2 text-sm font-semibold disabled:cursor-default disabled:opacity-50"
+                    >
+                        Prev
+                    </button>
+
+                    {[...Array(maxPage)].map((_, i) => (
+                        <button
+                            key={i}
+                            onClick={() => setPage(i + 1)}
+                            className={`rounded px-3 py-1 text-sm font-semibold ${page === i + 1 ? 'cursor-default bg-input font-bold' : 'cursor-pointer'}`}
+                        >
+                            {i + 1}
+                        </button>
+                    ))}
+
+                    <button
+                        onClick={nextPage}
+                        disabled={page === maxPage}
+                        className="cursor-pointer px-2 text-sm font-semibold disabled:cursor-default disabled:opacity-50"
+                    >
+                        Next
+                    </button>
+                </div>
+            )}
+
             {/* Sheets */}
             <Sheet open={sheetOpen.status} onOpenChange={(open) => setSheetOpen({ status: open, sheet: sheetOpen.sheet })}>
                 {sheetOpen.sheet == 'upload' && (
-                    <SheetContent className="max-w-[400px] sm:max-w-[700px]">
+                    <SheetContent className="max-w-[400px] py-5 sm:max-w-[700px]">
                         <SheetHeader>
-                            <SheetTitle>Are you absolutely sure?</SheetTitle>
-                            <SheetDescription>Upload Sheet</SheetDescription>
+                            <SheetTitle className="text-2xl">Upload Documents</SheetTitle>
+                            <SheetDescription>Train your chatbot by uploading PDFs, DOCs and other documents.</SheetDescription>
                         </SheetHeader>
+                        <div className="px-5">
+                            <UploadForm slug={slug} setIsSheetOpen={setSheetOpen} />
+                        </div>
                     </SheetContent>
                 )}
 
                 {sheetOpen.sheet == 'scrape' && (
-                    <SheetContent className="max-w-[400px] sm:max-w-[700px]">
+                    <SheetContent className="max-w-[400px] py-5 sm:max-w-[700px]">
                         <SheetHeader>
-                            <SheetTitle>Are you absolutely sure?</SheetTitle>
-                            <SheetDescription>Scrape URLs Sheet</SheetDescription>
+                            <SheetTitle className="text-2xl">Upload Files</SheetTitle>
+                            <SheetDescription>Train your chatbot by uploading PDFs, DOCs and other documents.</SheetDescription>
                         </SheetHeader>
                     </SheetContent>
                 )}
 
                 {sheetOpen.sheet == 'database' && (
-                    <SheetContent className="max-w-[400px] sm:max-w-[700px]">
+                    <SheetContent className="max-w-[400px] py-5 sm:max-w-[700px]">
                         <SheetHeader>
-                            <SheetTitle>Are you absolutely sure?</SheetTitle>
-                            <SheetDescription>Database Sheet</SheetDescription>
+                            <SheetTitle className="text-2xl">Import Data</SheetTitle>
+                            <SheetDescription>Train your chatbot by importing database, JSON or CSV files, or fetch from an API.</SheetDescription>
                         </SheetHeader>
+                        <div className="px-5">
+                            <ImportForm slug={slug} setIsSheetOpen={setSheetOpen} />
+                        </div>
                     </SheetContent>
                 )}
             </Sheet>

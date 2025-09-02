@@ -24,7 +24,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('/new', [ChatbotsController::class, "store"])->name('chatbots.store');
                 Route::prefix("/{chatbot}")->group(function () {
                     Route::get('/', [ChatbotController::class, "show"])->name('chatbots.show');
-                    Route::get('/training', [ChatbotController::class, "trainingView"])->name('chatbots.training');
+                    Route::prefix("/training")->group(function () {
+                        Route::get('/', [ChatbotController::class, "trainingView"])->name('chatbots.training');
+                        Route::post('/upload-docs', [ChatbotController::class, "uploadDocs"])->name('chatbots.upload-docs');
+                        Route::post('/import-docs', [ChatbotController::class, "importDocs"])->name('chatbots.import-docs');
+                    });
                     Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
                     Route::post('/edit', [ChatbotController::class, "update"])->name('chatbots.update');
                     Route::delete('/', [ChatbotController::class, "destroy"])->name('chatbots.delete');

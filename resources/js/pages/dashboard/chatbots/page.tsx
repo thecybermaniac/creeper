@@ -47,7 +47,7 @@ const Chatbots = ({ chatbots, hasMore }: { chatbots: any[]; hasMore: boolean }) 
     return (
         <>
             <AppHeader links={[{ name: 'Chatbots' }]} />
-            <div className="mx-auto mt-10 flex max-w-[1200px] flex-col gap-5">
+            <div className="mx-auto flex max-w-[1200px] flex-col gap-5 py-28">
                 <div className="flex w-full items-center justify-between">
                     <h1 className="text-3xl font-bold">Your Chatbots</h1>
                     <div>
