@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Dashboard\Chatbot\BuilderController;
 use App\Http\Controllers\Dashboard\ChatbotController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
 use App\Http\Controllers\Dashboard\OnboardingController;
@@ -24,11 +25,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('/new', [ChatbotsController::class, "store"])->name('chatbots.store');
                 Route::prefix("/{chatbot}")->group(function () {
                     Route::get('/', [ChatbotController::class, "show"])->name('chatbots.show');
+
                     Route::prefix("/training")->group(function () {
                         Route::get('/', [ChatbotController::class, "trainingView"])->name('chatbots.training');
                         Route::post('/upload-docs', [ChatbotController::class, "uploadDocs"])->name('chatbots.upload-docs');
                         Route::post('/import-docs', [ChatbotController::class, "importDocs"])->name('chatbots.import-docs');
                     });
+
+                    Route::prefix("/builder")->group(function () {
+                        Route::get('/', [BuilderController::class, "render"])->name('chatbots.builder');
+                    });
+                    
                     Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
                     Route::post('/edit', [ChatbotController::class, "update"])->name('chatbots.update');
                     Route::delete('/', [ChatbotController::class, "destroy"])->name('chatbots.delete');
