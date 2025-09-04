@@ -44,7 +44,7 @@ export interface User {
 
 export interface FormFieldProps {
     fieldType: string;
-    formControl: any;
+    formControl?: any;
     name: string;
     label?: string;
     placeholder?: string;

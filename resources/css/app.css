@@ -188,6 +188,23 @@
     .remove-scrollbar::-webkit-scrollbar-thumb:hover {
         background: transparent;
     }
+
+    .react-flow__minimap {
+        background: var(--background) !important; /* Replace with your desired color */
+    }
+
+    .react-flow__minimap-mask {
+        fill: var(--input) !important;
+    }
+
+    .react-flow__controls-button {
+        background: var(--background) !important;
+        border: 2px solid var(--ring) !important;
+    }
+
+    .react-flow__attribution {
+        display: none !important;
+    }
 }
 
 @layer utilities {

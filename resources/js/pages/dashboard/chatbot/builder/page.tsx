@@ -1,6 +1,10 @@
 import ChatbotLayout from '@/components/ChatbotLayout';
+import CustomButton from '@/components/CustomButton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Background,
     BackgroundVariant,
@@ -20,8 +24,8 @@ import {
     useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { GitBranch, MessageSquare, Redo, Save, Undo, Zap } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { GitBranch, MessageSquare, Play, Redo, Save, Undo, Zap } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Define types for our nodes and data
 type FlowNodeData = {
@@ -38,55 +42,25 @@ type FlowEdge = Edge;
 const MessageNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
         <div
-            style={{
-                padding: '10px',
-                borderRadius: '5px',
-                background: '#fff',
-                border: '1px solid #ddd',
-                minWidth: '150px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                position: 'relative',
-            }}
+            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
         >
-            {/* Top Handle */}
-            <Handle type="target" position={Position.Top} id={`${id}-top`} style={{ background: '#555', top: '-5px' }} isConnectable={true} />
 
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
 
-            {/* Bottom Handle */}
-            <Handle
-                type="source"
-                position={Position.Bottom}
-                id={`${id}-bottom`}
-                style={{ background: '#555', bottom: '-5px' }}
-                isConnectable={true}
-            />
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
             <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    marginBottom: '8px',
-                    paddingBottom: '8px',
-                    borderBottom: '1px solid #eee',
-                }}
+                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
             >
-                <div
-                    style={{
-                        width: '12px',
-                        height: '12px',
-                        borderRadius: '50%',
-                        backgroundColor: '#3b82f6',
-                        marginRight: '8px',
-                    }}
-                ></div>
+                <MessageSquare
+                    className="h-3 w-3 text-[#3b82f6]"
+                />
                 <strong style={{ fontSize: '12px', color: '#3b82f6' }}>Message</strong>
             </div>
-            <div style={{ fontSize: '12px' }}>{data.content || 'New message node'}</div>
+            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.content || 'New message node'}</div>
         </div>
     );
 };
@@ -95,55 +69,21 @@ const MessageNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
 const ConditionNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
         <div
-            style={{
-                padding: '10px',
-                borderRadius: '5px',
-                background: '#fff',
-                border: '1px solid #ddd',
-                minWidth: '150px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                position: 'relative',
-            }}
+            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
         >
-            {/* Top Handle */}
-            <Handle type="target" position={Position.Top} id={`${id}-top`} style={{ background: '#555', top: '-5px' }} isConnectable={true} />
-
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
-
-            {/* Bottom Handle */}
-            <Handle
-                type="source"
-                position={Position.Bottom}
-                id={`${id}-bottom`}
-                style={{ background: '#555', bottom: '-5px' }}
-                isConnectable={true}
-            />
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
             <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    marginBottom: '8px',
-                    paddingBottom: '8px',
-                    borderBottom: '1px solid #eee',
-                }}
+                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
             >
-                <div
-                    style={{
-                        width: '12px',
-                        height: '12px',
-                        borderRadius: '50%',
-                        backgroundColor: '#ef4444',
-                        marginRight: '8px',
-                    }}
-                ></div>
+                <GitBranch className='w-4 h-4 text-[#ef4444]' />
                 <strong style={{ fontSize: '12px', color: '#ef4444' }}>Condition</strong>
             </div>
-            <div style={{ fontSize: '12px' }}>{data.condition || 'Condition not set'}</div>
+            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.condition || 'Condition not set'}</div>
         </div>
     );
 };
@@ -152,55 +92,23 @@ const ConditionNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
 const ApiCallNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
         <div
-            style={{
-                padding: '10px',
-                borderRadius: '5px',
-                background: '#fff',
-                border: '1px solid #ddd',
-                minWidth: '150px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                position: 'relative',
-            }}
+            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
         >
-            {/* Top Handle */}
-            <Handle type="target" position={Position.Top} id={`${id}-top`} style={{ background: '#555', top: '-5px' }} isConnectable={true} />
 
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
 
-            {/* Bottom Handle */}
-            <Handle
-                type="source"
-                position={Position.Bottom}
-                id={`${id}-bottom`}
-                style={{ background: '#555', bottom: '-5px' }}
-                isConnectable={true}
-            />
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
             <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    marginBottom: '8px',
-                    paddingBottom: '8px',
-                    borderBottom: '1px solid #eee',
-                }}
+                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
             >
-                <div
-                    style={{
-                        width: '12px',
-                        height: '12px',
-                        borderRadius: '50%',
-                        backgroundColor: '#10b981',
-                        marginRight: '8px',
-                    }}
-                ></div>
+                <Zap className='w-4 h-4 text-[#10b981]' />
                 <strong style={{ fontSize: '12px', color: '#10b981' }}>API Call</strong>
             </div>
-            <div style={{ fontSize: '12px' }}>{data.apiEndpoint || 'API endpoint not set'}</div>
+            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.apiEndpoint || 'API endpoint not set'}</div>
         </div>
     );
 };
@@ -213,29 +121,109 @@ const nodeTypes: NodeTypes = {
 };
 
 // Sidebar Component with Undo button
-const Sidebar = () => {
+const Sidebar = ({
+    selectedNode,
+    onUpdateNode,
+    onClose,
+}: {
+    selectedNode: FlowNode | null;
+    onUpdateNode: (nodeId: string, data: FlowNodeData) => void;
+    onClose: () => void;
+}) => {
     const onDragStart = (event: React.DragEvent<HTMLDivElement>, nodeType: string) => {
         event.dataTransfer.setData('application/reactflow', nodeType);
         event.dataTransfer.effectAllowed = 'move';
     };
 
+    const [formData, setFormData] = useState<FlowNodeData>({ label: '' });
+
+    useEffect(() => {
+        if (selectedNode) {
+            setFormData(selectedNode.data);
+        }
+    }, [selectedNode]);
+
+    const handleChange = (field: keyof FlowNodeData, value: string) => {
+        if (!selectedNode) return;
+
+        const newData = { ...formData, [field]: value };
+        setFormData(newData);
+        onUpdateNode(selectedNode.id, newData);
+    };
+
+    if (selectedNode) {
+        return (
+            <Card className="w-[550px] border-ring bg-background">
+                <CardHeader>
+                    <CardTitle className="text-center text-lg text-muted capitalize">Edit {selectedNode.type} Node</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 mt-4">
+                    {selectedNode.type === 'message' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="message-content" className='text-md font-medium !text-foreground'>Message Content</Label>
+                            <Textarea
+                                id="message-content"
+                                value={formData.content || ''}
+                                onChange={(e) => handleChange('content', e.target.value)}
+                                placeholder="Enter message content"
+                                className="h-64 w-[320px] px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
+                            />
+                        </div>
+                    )}
+
+                    {selectedNode.type === 'condition' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="condition" className='text-md font-medium !text-foreground'>Condition</Label>
+                            <Input
+                                id="condition"
+                                type="text"
+                                value={formData.condition || ''}
+                                onChange={(e) => handleChange('condition', e.target.value)}
+                                placeholder="Enter condition"
+                                className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
+                            />
+                        </div>
+                    )}
+
+                    {selectedNode.type === 'apiCall' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="api-endpoint" className='text-md font-medium !text-foreground'>API Endpoint</Label>
+                            <Input
+                                id="api-endpoint"
+                                type="text"
+                                value={formData.apiEndpoint || ''}
+                                onChange={(e) => handleChange('apiEndpoint', e.target.value)}
+                                placeholder="Enter API endpoint"
+                                className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
+
+                            />
+                        </div>
+                    )}
+
+                    <CustomButton onClick={onClose}>Close</CustomButton>
+                </CardContent>
+            </Card>
+        );
+    }
+
     return (
         <Card className="w-96 border-ring bg-background">
             <CardHeader>
-                <CardTitle className="text-center text-lg">Drag nodes to build your flow</CardTitle>
+                <CardTitle className="text-center text-muted text-lg">Flow Components</CardTitle>
+                <CardTitle className="text-center text-sm text-muted-foreground">Drag components to the canvas in the order of left to right.</CardTitle>
             </CardHeader>
             <CardContent className="mt-4 space-y-4">
                 <div className="flex flex-col gap-4">
-                    <div onDragStart={(e) => onDragStart(e, 'message')} className="w-full">
-                        <Button variant="outline" size="sm" className="flex h-12 w-full items-center gap-4" draggable>
-                            <MessageSquare className="h-4 w-4 text-[#3b82f6]" />
-                            <span className="text-sm font-semibold">Message</span>
-                        </Button>
-                    </div>
                     <div onDragStart={(e) => onDragStart(e, 'condition')} className="w-full">
                         <Button variant="outline" size="sm" className="flex h-12 w-full items-center gap-4" draggable>
                             <GitBranch className="h-4 w-4 text-[#ef4444]" />
                             <span className="text-sm font-semibold">Condition</span>
+                        </Button>
+                    </div>
+                    <div onDragStart={(e) => onDragStart(e, 'message')} className="w-full">
+                        <Button variant="outline" size="sm" className="flex h-12 w-full items-center gap-4" draggable>
+                            <MessageSquare className="h-4 w-4 text-[#3b82f6]" />
+                            <span className="text-sm font-semibold">Message</span>
                         </Button>
                     </div>
                     <div onDragStart={(e) => onDragStart(e, 'apiCall')} className="w-full">
@@ -254,6 +242,7 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
     const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
+    const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
 
     // Track connection history for undo/redo functionality
     const history = useRef<Edge[][]>([]);
@@ -277,6 +266,24 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
             });
         },
         [setEdges],
+    );
+
+    const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
+        setSelectedNode(node as FlowNode);
+    }, []);
+
+    const updateNodeData = useCallback(
+        (nodeId: string, newData: FlowNodeData) => {
+            setNodes((nds) =>
+                nds.map((node) => {
+                    if (node.id === nodeId) {
+                        return { ...node, data: newData };
+                    }
+                    return node;
+                }),
+            );
+        },
+        [setNodes],
     );
 
     const undo = useCallback(() => {
@@ -357,6 +364,10 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
                         <Redo className="h-4 w-4" />
                         Redo
                     </Button>
+                    <Button variant="outline" disabled={historyIndex.current <= 0}>
+                        <Play className="h-4 w-4" />
+                        Test
+                    </Button>
                     <Button onClick={saveFlow}>
                         <Save className="h-4 w-4" />
                         Save
@@ -366,7 +377,7 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
 
             <div className="flex h-[calc(100vh-250px)] gap-6">
                 {/* Sidebar */}
-                <Sidebar />
+                <Sidebar selectedNode={null} onUpdateNode={updateNodeData} onClose={() => { }} />
 
                 <ReactFlow
                     nodes={nodes as Node<FlowNodeData>[]}
@@ -377,6 +388,7 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
                     onInit={setReactFlowInstance}
                     onDrop={onDrop}
                     onDragOver={onDragOver}
+                    onNodeClick={onNodeClick}
                     nodeTypes={nodeTypes}
                     connectionLineType={ConnectionLineType.SmoothStep}
                     fitView
@@ -392,7 +404,7 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
                             if (n.type === 'apiCall') return '#10b981';
                             return '#ff0';
                         }}
-                        style={{ backgroundColor: '#f8f8f8' }}
+                        style={{ backgroundColor: 'black' }}
                     />
                     <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
                 </ReactFlow>
@@ -407,6 +419,9 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
                         </div>
                     </div>
                 )}
+
+                {/* Right Sidebar - Node Editing */}
+                {selectedNode && <Sidebar selectedNode={selectedNode} onUpdateNode={updateNodeData} onClose={() => setSelectedNode(null)} />}
             </div>
         </ChatbotLayout>
     );
