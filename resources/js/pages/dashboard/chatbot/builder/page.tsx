@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { router } from '@inertiajs/react';
 import {
     Background,
     BackgroundVariant,
@@ -238,7 +239,7 @@ const Sidebar = ({
     );
 };
 
-const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: string }) => {
+const BuilderPage = ({ chatbot }: { chatbot: any }) => {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
     const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
@@ -332,11 +333,26 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
     const saveFlow = useCallback(() => {
         if (reactFlowInstance) {
             const flow = reactFlowInstance.toObject();
-            // In a real application, you would send this to your backend API
-            console.log('Saving flow:', flow);
-            alert('Flow saved! Check console for output.');
+
+            // Send to Laravel backend
+            router.post(route("dashboard.chatbots.builder.store", { chatbot: chatbot.slug }), {
+                name: `Flow for ${chatbot.name}`,
+                flow_data: flow,
+            }, {
+                onSuccess: () => {
+                    router.reload();
+                    setNodes([]);
+                    setEdges([]);
+                    history.current = [];
+                    historyIndex.current = -1;
+                    alert('Flow saved successfully!');
+                },
+                onError: (errors) => {
+                    alert('Error saving flow: ' + JSON.stringify(errors));
+                }
+            });
         }
-    }, [reactFlowInstance]);
+    }, [reactFlowInstance, chatbot.name]);
 
     // Initialize history with empty edges
     if (history.current.length === 0) {
@@ -348,7 +364,7 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
     const canRedo = historyIndex.current < history.current.length - 1;
 
     return (
-        <ChatbotLayout botName={botName} botStatus={botStatus}>
+        <ChatbotLayout botName={chatbot.name} botStatus={chatbot.status}>
             <div className="mb-8 flex items-center justify-between">
                 <div>
                     <h1 className="mb-2 text-3xl font-bold text-foreground">Flow Builder</h1>
@@ -364,14 +380,14 @@ const BuilderPage = ({ botName, botStatus }: { botName: string; botStatus: strin
                         <Redo className="h-4 w-4" />
                         Redo
                     </Button>
-                    <Button variant="outline" disabled={historyIndex.current <= 0}>
-                        <Play className="h-4 w-4" />
-                        Test
+                    <Button variant="outline">
+                        <GitBranch className="h-4 w-4" />
+                        View Flow
                     </Button>
-                    <Button onClick={saveFlow}>
-                        <Save className="h-4 w-4" />
-                        Save
-                    </Button>
+                    {historyIndex.current > 0 &&
+                        <Button onClick={saveFlow}>
+                            <Save className="h-4 w-4" />
+                        </Button>}
                 </div>
             </div>
 

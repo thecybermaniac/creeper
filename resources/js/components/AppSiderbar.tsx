@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, Bot, Brush, ChevronRight, Database, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
+import { BarChart3, Bot, Brush, ChevronRight, Database, FlaskConical, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
 
 export const AppSiderbar = () => {
     const location = usePage();
@@ -11,6 +11,7 @@ export const AppSiderbar = () => {
         { title: 'Builder', href: `/dashboard/chatbots/${bot}/builder`, icon: Bot },
         { title: 'Training', href: `/dashboard/chatbots/${bot}/training`, icon: Database },
         { title: 'Customization', href: `/dashboard/chatbots/${bot}/customization`, icon: Brush },
+        { title: 'Testing', href: `/dashboard/chatbots/${bot}/testing`, icon: FlaskConical },
         { title: 'Integrations', href: `/dashboard/chatbots/${bot}/integrations`, icon: Puzzle },
         { title: 'Conversations', href: `/dashboard/chatbots/${bot}/conversations`, icon: MessageSquare },
         { title: 'Analytics', href: `/dashboard/chatbots/${bot}/analytics`, icon: Zap },

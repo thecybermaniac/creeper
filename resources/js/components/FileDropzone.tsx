@@ -69,7 +69,7 @@ export default function FileDropzone(props: FileDropzoneProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      {label && <Label className="text-md font-medium !text-foreground">{label}</Label>}
+      {label && <Label className="text-md font-medium !text-foreground mb-1">{label}</Label>}
       <div
         {...getRootProps()}
         className={cn(

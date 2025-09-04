@@ -98,8 +98,8 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
                                 )}
                             >
                                 <div className="flex items-center gap-4">
-                                    {Icon && <Icon size={28} className={cn(field.value == value ? 'text-primary' : 'text-input-text')} />}
-                                    <span className="mt-1 text-lg font-bold text-input-text">{item}</span>
+                                    {Icon && <Icon size={20} className={cn(field.value == value ? 'text-primary' : 'text-input-text')} />}
+                                    <span className="mt-1 text-base font-bold text-input-text">{item}</span>
                                 </div>
                                 <RadioGroupItem value={value} id={value} className={cn(hideRadioButton && 'hidden')} />
                             </Label>
@@ -110,7 +110,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
         case FormFieldType.TEXTAREA:
             return (
                 <Textarea
-                    className="h-40 w-full px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
+                    className={cn("h-40 w-full px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text", className)}
                     placeholder={placeholder}
                     {...field}
                 />

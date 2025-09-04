@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Dashboard\Chatbot\BuilderController;
+use App\Http\Controllers\Dashboard\Chatbot\CustomizationController;
 use App\Http\Controllers\Dashboard\ChatbotController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
 use App\Http\Controllers\Dashboard\OnboardingController;
 use App\Http\Controllers\Dashboard\OrganizationsController;
 use App\Http\Controllers\Dashboard\SubscriptionPlanController;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -34,8 +36,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::prefix("/builder")->group(function () {
                         Route::get('/', [BuilderController::class, "render"])->name('chatbots.builder');
+                        Route::post('/', [BuilderController::class, 'store'])->name('chatbots.builder.store');
                     });
-                    
+
+                    Route::prefix("/customization")->group(function () {
+                        Route::get('/', [CustomizationController::class, "render"])->name('chatbots.customization');
+                    });
+
                     Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
                     Route::post('/edit', [ChatbotController::class, "update"])->name('chatbots.update');
                     Route::delete('/', [ChatbotController::class, "destroy"])->name('chatbots.delete');

@@ -13,6 +13,12 @@ return new class extends Migration
     {
         Schema::create('built_flows', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            $table->foreignId('chatbot_id')->constrained()->onDelete('cascade');
+            $table->string('name');
+            $table->json('flow_data');
+            $table->string('status')->default('draft'); // draft, published, archived
+            $table->timestamp('published_at')->nullable();
             $table->timestamps();
         });
     }
