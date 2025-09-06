@@ -56,3 +56,26 @@ export interface FormFieldProps {
     secured?: boolean;
     className?: string;
 }
+
+export interface NamedColors {
+    [key: string]: string;
+}
+
+export interface ChatbotModel {
+    name: string;
+    slug: string;
+    avatar_url: string;
+    welcome_message: string;
+    default_language: string;
+    persona: "friendly" | "professional" | "enthusiastic" | "casual";
+    fallback_message: string;
+    visibilty: string;
+    status: 'development' | 'production';
+    platforms: {};
+    embed_code: string;
+    conversations_count: number;
+    created_at: any;
+    updated_at: any;
+    last_trained_at: any;
+    theme_settings: string;
+}

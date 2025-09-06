@@ -10,6 +10,11 @@ class Chatbot extends Model
         "user_id",
         "name",
         "slug",
-        'avatar_url'
+        'avatar_url',
+        'persona',
+        'welcome_message',
+        'fallback_message',
+        'theme_settings',
+        'last_trained_at'
     ];
 }

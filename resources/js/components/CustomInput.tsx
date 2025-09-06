@@ -110,7 +110,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
         case FormFieldType.TEXTAREA:
             return (
                 <Textarea
-                    className={cn("h-40 w-full px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text", className)}
+                    className={cn("h-40 w-full resize-none px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text", className)}
                     placeholder={placeholder}
                     {...field}
                 />

@@ -33,8 +33,7 @@ const UploadForm = ({ slug, setIsSheetOpen }: { slug: string, setIsSheetOpen: ({
                 formData.append(`documents[${index}]`, file);
             });
         }
-        console.log(formData.get('title'));
-        console.log(route('dashboard.chatbots.upload-docs', { chatbot: slug }))
+
         router.post(route('dashboard.chatbots.upload-docs', { chatbot: slug }), formData, {
             forceFormData: true, // required for file uploads
             onSuccess: () => {

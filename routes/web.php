@@ -41,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::prefix("/customization")->group(function () {
                         Route::get('/', [CustomizationController::class, "render"])->name('chatbots.customization');
+                        Route::post('/', [CustomizationController::class, "store"])->name('chatbots.customization.store');
                     });
 
                     Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');

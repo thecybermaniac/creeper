@@ -11,35 +11,6 @@ import { useState } from 'react';
 
 const TrainingPage = ({ botName, botStatus, slug, knowledgeBases }: { botName: string; botStatus: string; slug: string; knowledgeBases: any[] }) => {
     const [sheetOpen, setSheetOpen] = useState({ status: false, sheet: '' });
-    const trainingData = [
-        {
-            id: 1,
-            name: 'Customer FAQ',
-            type: 'document',
-            size: '2.4 MB',
-            status: 'processed',
-            progress: 100,
-            lastUpdated: '2 hours ago',
-        },
-        {
-            id: 2,
-            name: 'Product Docs',
-            type: 'url',
-            size: '1.8 MB',
-            status: 'processing',
-            progress: 65,
-            lastUpdated: '5 minutes ago',
-        },
-        {
-            id: 3,
-            name: 'Support Tickets',
-            type: 'database',
-            size: '890 KB',
-            status: 'processed',
-            progress: 100,
-            lastUpdated: '1 day ago',
-        },
-    ];
 
     const getStatusIcon = (status: string) => {
         switch (status) {
