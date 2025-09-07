@@ -39,7 +39,7 @@ const CustomButton = ({
             ) : (
                 <>
                     <span className="text-base font-bold">{children}</span>
-                    {icon && <span className="flex-shrink-0"><Icon /></span>}
+                    {icon && <span className="flex-shrink-0 w-4 h-5 scale-[1.3]"><Icon  /></span>}
                 </>
             )}
         </Button>

@@ -18,7 +18,7 @@ export enum FormFieldType {
 }
 
 const RenderField = ({ field, props, secured: showPassword }: { field: any; props: FormFieldProps; secured: boolean }) => {
-    const { fieldType, secured, placeholder, selectValues, radioValues, className, hideRadioButton } = props;
+    const { fieldType, secured, placeholder, selectValues, radioValues, className, hideRadioButton, disabled } = props;
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -59,6 +59,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
                     <Input
                         placeholder={placeholder}
                         {...field}
+                        disabled={disabled}
                         className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
                         autoComplete="off"
                         type={!showPassword && secured ? 'password' : 'text'}
@@ -177,7 +178,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
 };
 
 const CustomInput = (props: FormFieldProps) => {
-    const { formControl, name, label, description, secured } = props;
+    const { formControl, name, label, description, secured, disabled } = props;
     const [showPassword, setShowPassword] = useState(false);
     return (
         <div className="relative">
@@ -195,7 +196,7 @@ const CustomInput = (props: FormFieldProps) => {
             />
             {secured && (
                 <div
-                    className="absolute top-0 right-0 flex h-full cursor-pointer items-center justify-center pr-4"
+                    className="absolute top-4 right-0 flex h-full cursor-pointer items-center justify-center pr-4"
                     onClick={() => setShowPassword(!showPassword)}
                 >
                     {!showPassword ? <Eye fontVariant="outline" size={20} /> : <EyeOff fontVariant="outline" size={20} />}

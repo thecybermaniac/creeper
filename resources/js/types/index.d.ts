@@ -47,6 +47,7 @@ export interface FormFieldProps {
     formControl?: any;
     name: string;
     label?: string;
+    disabled?: boolean;
     placeholder?: string;
     icon?: any;
     radioValues?: { item: string; description?: string; icon?: any }[];
@@ -62,6 +63,7 @@ export interface NamedColors {
 }
 
 export interface ChatbotModel {
+    id: number;
     name: string;
     slug: string;
     avatar_url: string;
