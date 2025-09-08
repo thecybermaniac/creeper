@@ -71,7 +71,7 @@ export interface ChatbotModel {
     default_language: string;
     persona: "friendly" | "professional" | "enthusiastic" | "casual";
     fallback_message: string;
-    visibilty: string;
+    visibility: string;
     status: 'development' | 'production';
     platforms: {};
     embed_code: string;
@@ -80,4 +80,5 @@ export interface ChatbotModel {
     updated_at: any;
     last_trained_at: any;
     theme_settings: string;
+    advanced_settings: string;
 }

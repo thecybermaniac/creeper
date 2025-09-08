@@ -15,6 +15,9 @@ class Chatbot extends Model
         'welcome_message',
         'fallback_message',
         'theme_settings',
-        'last_trained_at'
+        'last_trained_at',
+        'visibility',
+        'advanced_settings',
+        'description'
     ];
 }

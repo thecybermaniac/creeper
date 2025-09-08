@@ -47,6 +47,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::prefix("/settings")->group(function () {
                         Route::get("/", [SettingsController::class, "render"])->name("chatbots.settings");
+                        Route::post("/", [SettingsController::class, "store"])->name("chatbots.settings.store");
+                        Route::get("/deleteChatbot", [SettingsController::class, "delete"])->name("chatbots.settings.delete");
                     });
 
                     Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
