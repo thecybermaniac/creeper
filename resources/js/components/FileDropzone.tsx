@@ -48,13 +48,13 @@ export default function FileDropzone(props: FileDropzoneProps) {
     onDrop,
   });
 
-  const renderFilePreview = (file: File, size = "h-20 w-20") => {
+  const renderFilePreview = (file: File, size = "h-18 w-18") => {
     if (file.type.startsWith("image/")) {
       return (
         <img
           src={URL.createObjectURL(file)}
           alt={file.name}
-          className={`${size} rounded-lg object-cover shadow`}
+          className={`${size} rounded-lg object-contain shadow`}
         />
       );
     }
@@ -73,7 +73,7 @@ export default function FileDropzone(props: FileDropzoneProps) {
       <div
         {...getRootProps()}
         className={cn(
-          'flex h-40 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-input p-6 transition',
+          'flex h-30 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-input p-6 transition',
           isDragActive ? 'bg-input/50' : 'border-ring hover:bg-input/50',
         )}
       >
@@ -94,7 +94,7 @@ export default function FileDropzone(props: FileDropzoneProps) {
           )
         ) : props.file ? (
           <div className="flex flex-col items-center space-y-2">
-            {renderFilePreview(props.file, "h-24 w-24")}
+            {renderFilePreview(props.file, "h-16 w-16")}
             <p className="text-sm font-medium">{props.file.name}</p>
           </div>
         ) : (

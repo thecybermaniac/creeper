@@ -18,15 +18,13 @@ class protectOnboarding
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $userId = Auth::id();
+        $user = Auth::user();
 
-        if (!$userId) {
+        if (!$user->id) {
             return redirect()->route('login');
         }
 
-        $chatbot = Chatbot::where("user_id", $userId)->first();
-
-        if ($chatbot) {
+        if ($user && $user->created_at->diffInHours(now()) > 24) {
             return redirect()->route("dashboard.chatbots");
         }
 

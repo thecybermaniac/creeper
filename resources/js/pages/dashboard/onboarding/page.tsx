@@ -11,6 +11,7 @@ import z from 'zod';
 
 const formSchema = z.object({
     chatbotName: z.string().min(2, { message: 'Chatbot name is required' }),
+    chatbotDescription: z.string().min(2, { message: 'Chatbot name is required' }),
 });
 
 const Onboarding = () => {
@@ -21,6 +22,7 @@ const Onboarding = () => {
         resolver: zodResolver(formSchema),
         defaultValues: {
             chatbotName: '',
+            chatbotDescription: ''
         },
     });
 
@@ -29,10 +31,10 @@ const Onboarding = () => {
 
         const formData = new FormData();
         formData.append('chatbotName', values.chatbotName);
+        formData.append('chatbotDescription', values.chatbotDescription);
         if (file) {
             formData.append('image', file);
         }
-        console.log(formData.get('chatbotName'));
         router.post(route('onboarding.submit'), formData, {
             forceFormData: true, // required for file uploads
             onSuccess: () => {
@@ -61,6 +63,14 @@ const Onboarding = () => {
                                 name="chatbotName"
                                 label="Chatbot Name"
                                 placeholder="Example Bot"
+                            />
+
+                            <CustomInput
+                                fieldType={FormFieldType.TEXTAREA}
+                                formControl={form.control}
+                                name="chatbotDescription"
+                                label="Chatbot Description"
+                                placeholder="E.g This is a customer support chatbot"
                             />
 
                             {/* Dropzone */}

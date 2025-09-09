@@ -16,6 +16,7 @@ class HandleChatbotCreationController extends Controller
         // ✅ Validate input
         $validated = $request->validate([
             'chatbotName' => 'required|string|max:100',
+            'chatbotDescription' => 'required|string|max:500',
             'image' => 'nullable|file|mimes:jpg,jpeg,png|max:2048',
         ]);
 
@@ -24,6 +25,7 @@ class HandleChatbotCreationController extends Controller
         $chatbot = Chatbot::create([
             "user_id" => Auth::id(),
             "name" => $validated["chatbotName"],
+            'description' => $validated["chatbotDescription"],
             "slug" => $chatbot_slug,
         ]);
 

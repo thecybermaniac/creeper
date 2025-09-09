@@ -12,6 +12,7 @@ import z from 'zod';
 
 const formSchema = z.object({
     chatbotName: z.string().min(2, { message: 'Chatbot name is required' }),
+    chatbotDescription: z.string().min(2, { message: 'Chatbot description is required' }),
 });
 
 const CreateChatbot = () => {
@@ -22,6 +23,7 @@ const CreateChatbot = () => {
         resolver: zodResolver(formSchema),
         defaultValues: {
             chatbotName: '',
+            chatbotDescription: ''
         },
     });
 
@@ -30,10 +32,10 @@ const CreateChatbot = () => {
 
         const formData = new FormData();
         formData.append('chatbotName', values.chatbotName);
+        formData.append('chatbotDescription', values.chatbotDescription);
         if (file) {
             formData.append('image', file);
         }
-        console.log(formData.get('chatbotName'));
         router.post(route('dashboard.chatbots.store'), formData, {
             forceFormData: true, // required for file uploads
             onSuccess: () => {
@@ -48,8 +50,8 @@ const CreateChatbot = () => {
 
     return (
         <>
-        <AppHeader links={[{name: "Chatbots", href: route('dashboard.chatbots')}, { name: 'Create Chatbot' }]} />
-            <div className="px-[10%]">
+            <AppHeader links={[{ name: 'Chatbots', href: route('dashboard.chatbots') }, { name: 'Create Chatbot' }]} />
+            <div className="px-[10%] py-24">
                 <div className="relative mx-auto my-10 flex w-full max-w-[1200px] flex-col justify-center">
                     <div className="space-y-2">
                         <h1 className="font-sans text-3xl font-bold">New Chatbot</h1>
@@ -64,6 +66,14 @@ const CreateChatbot = () => {
                                     name="chatbotName"
                                     label="Chatbot Name"
                                     placeholder="Example Bot"
+                                />
+
+                                <CustomInput
+                                    fieldType={FormFieldType.TEXTAREA}
+                                    formControl={form.control}
+                                    name="chatbotDescription"
+                                    label="Chatbot Description"
+                                    placeholder="E.g This is a customer support chatbot"
                                 />
 
                                 {/* Dropzone */}

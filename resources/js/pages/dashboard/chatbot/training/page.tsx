@@ -3,10 +3,11 @@ import ImportForm from '@/components/forms/ImportForm';
 import UploadForm from '@/components/forms/UploadForm';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePagination } from '@/components/utilities/Paginator';
 import { formatFileSize, formatRelativeTime, getTotalSize } from '@/lib/utils';
-import { AlertCircle, CheckCircle, Clock, Database, FileText, Globe, MoreVertical, Upload, Zap } from 'lucide-react';
+import { AlertCircle, CheckCircle, CircleOff, Clock, Database, FileText, FileX, Globe, MoreVertical, Pen, Trash2, Upload, Zap } from 'lucide-react';
 import { useState } from 'react';
 
 const TrainingPage = ({ botName, botStatus, slug, knowledgeBases }: { botName: string; botStatus: string; slug: string; knowledgeBases: any[] }) => {
@@ -55,7 +56,7 @@ const TrainingPage = ({ botName, botStatus, slug, knowledgeBases }: { botName: s
             </div>
 
             {/* Upload Options */}
-            <Card className="mb-8 border-border bg-card">
+            <Card className="mb-8 border-ring bg-background">
                 <CardHeader>
                     <CardTitle>Add Training Data</CardTitle>
                 </CardHeader>
@@ -83,34 +84,58 @@ const TrainingPage = ({ botName, botStatus, slug, knowledgeBases }: { botName: s
             </Card>
 
             {/* Training Data List */}
-            <Card className="border-border bg-card">
+            <Card className="border-ring bg-background">
                 <CardHeader>
                     <CardTitle>Training Sources</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                        {paginatedItems.map((data, index) => {
-                            return (
-                                <div key={index} className="flex items-center justify-between p-4 rounded-lg border border-border bg-muted/20">
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">{getTypeIcon('')}</div>
-                                        <div>
-                                            <h3 className="font-medium text-foreground">{data.title}</h3>
-                                            <p className="text-sm text-muted-foreground capitalize">
-                                                {data.entries[0].size ? formatFileSize(getTotalSize(data.entries)) : 'N/A'} •{' '}
-                                                {formatRelativeTime(data.created_at)}
-                                            </p>
+                        {paginatedItems.length > 0 ? (
+                            paginatedItems.map((data, index) => {
+                                return (
+                                    <div key={index} className="flex items-center justify-between rounded-lg border border-ring bg-input p-4">
+                                        <div className="flex items-center gap-4">
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">
+                                                {getTypeIcon('')}
+                                            </div>
+                                            <div>
+                                                <h3 className="font-medium text-foreground">{data.title}</h3>
+                                                <p className="text-sm text-muted-foreground capitalize">
+                                                    {data.entries[0].size ? formatFileSize(getTotalSize(data.entries)) : 'N/A'} •{' '}
+                                                    {formatRelativeTime(data.created_at)}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-4">
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="sm">
+                                                        <MoreVertical className="h-4 w-4" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent className="w-40 space-y-3 border-2 border-ring px-2 py-3">
+                                                    <DropdownMenuItem className="flex justify-between">
+                                                        Edit <Pen />
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem className="flex justify-between">
+                                                        Disable <CircleOff />
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem className="flex justify-between">
+                                                        Delete <Trash2 />
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </div>
                                     </div>
-
-                                    <div className="flex items-center gap-4">
-                                        <Button variant="ghost" size="sm">
-                                            <MoreVertical className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })
+                        ) : (
+                            <div className="my-2 flex flex-col items-center justify-center gap-5">
+                                <FileX className="h-24 w-24 text-muted" />
+                                <h1 className="text-xl font-semibold">No Training Data Added Yet.</h1>
+                            </div>
+                        )}
                     </div>
                 </CardContent>
             </Card>
