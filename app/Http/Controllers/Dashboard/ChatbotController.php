@@ -45,6 +45,7 @@ class ChatbotController extends Controller
                 'title' => $baseTitle,
                 // pick earliest created_at in this group
                 'created_at' => $items->min('created_at'),
+                'type' => $items->min('type'),
 
                 'entries' => $items->map(function ($kb) {
                     return [
@@ -93,6 +94,7 @@ class ChatbotController extends Controller
                     'title' => $validated['title'] . ' - ' . pathinfo($url, PATHINFO_FILENAME),
                     'content' => '', // Content extraction can be handled later
                     'source' => $url,
+                    'type' => 'upload'
                 ]);
             }
 
@@ -136,6 +138,7 @@ class ChatbotController extends Controller
                         'content' => '', // TODO: Add extraction/parsing later
                         'source' => $url,
                         'metadata' => null,
+                        'type' => 'database'
                     ]);
                 }
             }
@@ -153,12 +156,40 @@ class ChatbotController extends Controller
                 'content' => '', // maybe you’ll fetch data from API later
                 'source' => $validated['apiUrl'],
                 'metadata' => json_encode($metadata),
+                'type' => 'database'
             ]);
         }
 
         return redirect()
             ->back()
             ->with('success', 'Knowledge base data stored successfully!');
+    }
+
+    public function scrapeUrls(Request $request, $slug)
+    {
+        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'scrapeUrls' => 'required|string|max:255',
+        ]);
+
+
+        KnowledgeBase::create([
+            'user_id' => Auth::id(),
+            'chatbot_id' => $chatbot->id,
+            'title' => $validated['title'],
+            'content' => '', // Content extraction can be handled later
+            'source' => $validated["scrapeUrls"],
+            'type' => 'scrape'
+        ]);
+
+        // Update chatbot's last_trained_at timestamp
+        $chatbot->update([
+            'last_trained_at' => now()->toDateTimeString(),
+        ]);
+
+        return redirect()->back();
     }
 
     private function getFileSize(string $url): ?int

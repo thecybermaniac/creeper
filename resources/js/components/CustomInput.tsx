@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import { FormFieldProps } from '@/types';
-import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './ui/form';
 import { Input } from './ui/input';
@@ -8,6 +8,7 @@ import { Label } from './ui/label';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export enum FormFieldType {
     INPUT = 'input',
@@ -111,7 +112,10 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
         case FormFieldType.TEXTAREA:
             return (
                 <Textarea
-                    className={cn("h-40 w-full resize-none px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text", className)}
+                    className={cn(
+                        'h-40 w-full resize-none px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text',
+                        className,
+                    )}
                     placeholder={placeholder}
                     {...field}
                 />
@@ -178,7 +182,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
 };
 
 const CustomInput = (props: FormFieldProps) => {
-    const { formControl, name, label, description, secured, disabled } = props;
+    const { formControl, name, label, description, secured, info } = props;
     const [showPassword, setShowPassword] = useState(false);
     return (
         <div className="relative">
@@ -187,7 +191,19 @@ const CustomInput = (props: FormFieldProps) => {
                 name={name}
                 render={({ field }) => (
                     <FormItem>
-                        {label && <FormLabel className="text-md font-medium !text-foreground">{label}</FormLabel>}
+                        <div className="flex items-center gap-3">
+                            {label && <FormLabel className="text-md font-medium !text-foreground">{label}</FormLabel>}
+                            {info && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Info className="h-4 w-4 text-muted" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>{info}</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
+                        </div>
                         <RenderField field={field} props={props} secured={showPassword} />
                         {description && <FormDescription>{description}</FormDescription>}
                         <FormMessage />

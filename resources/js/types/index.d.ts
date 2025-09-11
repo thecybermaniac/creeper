@@ -56,6 +56,7 @@ export interface FormFieldProps {
     description?: string;
     secured?: boolean;
     className?: string;
+    info?: string;
 }
 
 export interface NamedColors {
@@ -69,7 +70,7 @@ export interface ChatbotModel {
     avatar_url: string;
     welcome_message: string;
     default_language: string;
-    persona: "friendly" | "professional" | "enthusiastic" | "casual";
+    persona: 'friendly' | 'professional' | 'enthusiastic' | 'casual';
     fallback_message: string;
     visibility: string;
     status: 'development' | 'production';
@@ -81,4 +82,11 @@ export interface ChatbotModel {
     last_trained_at: any;
     theme_settings: string;
     advanced_settings: string;
+}
+
+export interface TrainingSheetProps {
+    status: boolean;
+    sheet: string | null | undefined;
+    editting?: boolean;
+    data?: any;
 }

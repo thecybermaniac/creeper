@@ -25,7 +25,7 @@ const formSchema = z.object({
         .optional(),
 });
 
-const ImportForm = ({ slug, setIsSheetOpen }: { slug: string; setIsSheetOpen: ({ sheet, status }: { sheet: string; status: boolean }) => void }) => {
+const ImportForm = ({ slug, editting, setIsSheetOpen }: { slug: string; editting?: boolean; setIsSheetOpen: ({ sheet, status, editting }: { sheet: string; status: boolean; editting: boolean }) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [files, setFiles] = useState<File[]>([]);
 
@@ -77,7 +77,7 @@ const ImportForm = ({ slug, setIsSheetOpen }: { slug: string; setIsSheetOpen: ({
             forceFormData: true,
             onSuccess: () => {
                 router.reload();
-                setIsSheetOpen({ status: false, sheet: '' });
+                setIsSheetOpen({ status: false, sheet: '', editting: false });
             },
             onFinish: () => setIsLoading(false),
             onError: (error) => {

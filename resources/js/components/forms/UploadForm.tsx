@@ -1,9 +1,10 @@
+import { TrainingSheetProps } from '@/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from '@inertiajs/react';
 import { UploadCloud } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import z, { set } from 'zod';
+import z from 'zod';
 import CustomButton from '../CustomButton';
 import CustomInput, { FormFieldType } from '../CustomInput';
 import FileDropzone from '../FileDropzone';
@@ -13,13 +14,13 @@ const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
 });
 
-const UploadForm = ({ slug, setIsSheetOpen }: { slug: string, setIsSheetOpen: ({ sheet, status }: { sheet: string, status: boolean }) => void }) => {
+const UploadForm = ({ slug, sheet, setIsSheetOpen }: { slug: string; sheet: TrainingSheetProps, setIsSheetOpen: ({ sheet, status, editting, data }: TrainingSheetProps) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [files, setFiles] = useState<File[]>([]);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            title: '',
+            title: sheet?.data?.title || '',
         },
     });
 
@@ -38,7 +39,7 @@ const UploadForm = ({ slug, setIsSheetOpen }: { slug: string, setIsSheetOpen: ({
             forceFormData: true, // required for file uploads
             onSuccess: () => {
                 router.reload();
-                setIsSheetOpen({ status: false, sheet: '' });
+                setIsSheetOpen({ status: false, sheet: '', editting: false });
             },
             onFinish: () => setIsLoading(false),
             onError: (error) => {
@@ -51,6 +52,7 @@ const UploadForm = ({ slug, setIsSheetOpen }: { slug: string, setIsSheetOpen: ({
         <div className="my-5">
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <input type="text" name='ggg' />
                     <CustomInput
                         fieldType={FormFieldType.INPUT}
                         formControl={form.control}
