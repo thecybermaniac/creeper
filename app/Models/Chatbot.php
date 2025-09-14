@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Chatbot extends Model
 {
@@ -20,4 +21,9 @@ class Chatbot extends Model
         'advanced_settings',
         'description'
     ];
+
+    public function flow(): HasOne
+    {
+        return $this->hasOne(BuiltFlow::class, 'chatbot_id', 'id');
+    }
 }

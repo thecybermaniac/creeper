@@ -12,15 +12,17 @@ import { Form } from '../ui/form';
 
 const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
+    description: z.string().optional(),
 });
 
-const UploadForm = ({ slug, sheet, setIsSheetOpen }: { slug: string; sheet: TrainingSheetProps, setIsSheetOpen: ({ sheet, status, editting, data }: TrainingSheetProps) => void }) => {
+const UploadForm = ({ slug, setIsSheetOpen }: { slug: string; setIsSheetOpen: ({ sheet, status, }: TrainingSheetProps) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [files, setFiles] = useState<File[]>([]);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            title: sheet?.data?.title || '',
+            title: '',
+            description: ''
         },
     });
 
@@ -29,6 +31,7 @@ const UploadForm = ({ slug, sheet, setIsSheetOpen }: { slug: string; sheet: Trai
 
         const formData = new FormData();
         formData.append('title', values.title);
+        formData.append('description', values.description ?? '');
         if (files.length > 0) {
             files.forEach((file, index) => {
                 formData.append(`documents[${index}]`, file);
@@ -39,7 +42,7 @@ const UploadForm = ({ slug, sheet, setIsSheetOpen }: { slug: string; sheet: Trai
             forceFormData: true, // required for file uploads
             onSuccess: () => {
                 router.reload();
-                setIsSheetOpen({ status: false, sheet: '', editting: false });
+                setIsSheetOpen({ status: false, sheet: '' });
             },
             onFinish: () => setIsLoading(false),
             onError: (error) => {
@@ -52,14 +55,22 @@ const UploadForm = ({ slug, sheet, setIsSheetOpen }: { slug: string; sheet: Trai
         <div className="my-5">
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                    <input type="text" name='ggg' />
                     <CustomInput
                         fieldType={FormFieldType.INPUT}
                         formControl={form.control}
                         name="title"
-                        placeholder="Enter training data title"
-                        label="Data Title"
+                        placeholder="E.g Business policy information"
+                        label="Title"
                     />
+                    <CustomInput
+                        fieldType={FormFieldType.TEXTAREA}
+                        formControl={form.control}
+                        name="description"
+                        placeholder="E.g This data is meant to provide the chatbot the information regarding the policy of the business."
+                        label="Description"
+                        optional
+                    />
+
                     <FileDropzone
                         files={files}
                         onFilesChange={setFiles}

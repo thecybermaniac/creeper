@@ -22,10 +22,10 @@ const formSchema = z.object({
 const CustomizationPage = ({ chatbot }: { chatbot: ChatbotModel }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [file, setFile] = useState<File | null>(null);
-    const chatbotTheme = JSON.parse(chatbot.theme_settings);
+    const chatbotTheme = JSON.parse(chatbot?.theme_settings);
     const [botVisualSettings, setBotVisualSettings] = useState({
-        primaryColor: chatbotTheme.primaryColor ?? '#ff6600',
-        secondaryColor: chatbotTheme.secondaryColor ?? '#272b35',
+        primaryColor: chatbotTheme?.primaryColor ?? '#ff6600',
+        secondaryColor: chatbotTheme?.secondaryColor ?? '#272b35',
     });
 
     const form = useForm<z.infer<typeof formSchema>>({

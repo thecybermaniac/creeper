@@ -13,6 +13,7 @@ import { Label } from '../ui/label';
 // ✅ Extend schema to include API URL + credentials
 const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
+    description: z.string().min(2).max(100).nonempty(),
     type: z.enum(['sql', 'json', 'csv', 'api']).nullable(),
     apiUrl: z.string().url().optional().or(z.literal('')), // only required if type = api
     credentials: z
@@ -25,7 +26,15 @@ const formSchema = z.object({
         .optional(),
 });
 
-const ImportForm = ({ slug, editting, setIsSheetOpen }: { slug: string; editting?: boolean; setIsSheetOpen: ({ sheet, status, editting }: { sheet: string; status: boolean; editting: boolean }) => void }) => {
+const ImportForm = ({
+    slug,
+    editting,
+    setIsSheetOpen,
+}: {
+    slug: string;
+    editting?: boolean;
+    setIsSheetOpen: ({ sheet, status, editting }: { sheet: string; status: boolean; editting: boolean }) => void;
+}) => {
     const [isLoading, setIsLoading] = useState(false);
     const [files, setFiles] = useState<File[]>([]);
 
@@ -33,6 +42,7 @@ const ImportForm = ({ slug, editting, setIsSheetOpen }: { slug: string; editting
         resolver: zodResolver(formSchema),
         defaultValues: {
             title: '',
+            description: '',
             type: 'sql',
             apiUrl: '',
             credentials: [],
@@ -55,6 +65,7 @@ const ImportForm = ({ slug, editting, setIsSheetOpen }: { slug: string; editting
         const type = (values.type ?? 'sql').toLowerCase();
 
         formData.append('title', values.title);
+        formData.append('description', values.description);
         formData.append('type', type);
 
         if (values.type === 'api') {
@@ -104,6 +115,15 @@ const ImportForm = ({ slug, editting, setIsSheetOpen }: { slug: string; editting
                         name="title"
                         placeholder="Enter training data title"
                         label="Data Title"
+                    />
+
+                    <CustomInput
+                        fieldType={FormFieldType.TEXTAREA}
+                        formControl={form.control}
+                        name="description"
+                        placeholder="E.g This data is meant to provide the chatbot the information regarding the policy of the business."
+                        label="Description"
+                        optional
                     />
 
                     <CustomInput

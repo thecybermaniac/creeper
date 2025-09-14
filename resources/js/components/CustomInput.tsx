@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import { FormFieldProps } from '@/types';
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './ui/form';
 import { Input } from './ui/input';
@@ -8,7 +8,6 @@ import { Label } from './ui/label';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export enum FormFieldType {
     INPUT = 'input',
@@ -182,7 +181,7 @@ const RenderField = ({ field, props, secured: showPassword }: { field: any; prop
 };
 
 const CustomInput = (props: FormFieldProps) => {
-    const { formControl, name, label, description, secured, info } = props;
+    const { formControl, name, label, description, secured, optional } = props;
     const [showPassword, setShowPassword] = useState(false);
     return (
         <div className="relative">
@@ -191,18 +190,9 @@ const CustomInput = (props: FormFieldProps) => {
                 name={name}
                 render={({ field }) => (
                     <FormItem>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-between gap-3">
                             {label && <FormLabel className="text-md font-medium !text-foreground">{label}</FormLabel>}
-                            {info && (
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Info className="h-4 w-4 text-muted" />
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>{info}</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            )}
+                            {optional && <span className="text-md px-2 text-input-text">Optional</span>}
                         </div>
                         <RenderField field={field} props={props} secured={showPassword} />
                         {description && <FormDescription>{description}</FormDescription>}

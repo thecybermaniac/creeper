@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BuiltFlow extends Model
 {
@@ -23,13 +24,8 @@ class BuiltFlow extends Model
         'published_at' => 'datetime',
     ];
 
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
-
-    public function chatbot()
-    {
-        return $this->belongsTo(Chatbot::class);
-    }
+    public function chatbot(): BelongsTo
+{
+    return $this->belongsTo(Chatbot::class, 'chatbot_id', 'id');
+}
 }

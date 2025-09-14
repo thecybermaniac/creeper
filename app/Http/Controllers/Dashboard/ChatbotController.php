@@ -46,6 +46,7 @@ class ChatbotController extends Controller
                 // pick earliest created_at in this group
                 'created_at' => $items->min('created_at'),
                 'type' => $items->min('type'),
+                'description' => $items->min('description'),
 
                 'entries' => $items->map(function ($kb) {
                     return [
@@ -73,6 +74,7 @@ class ChatbotController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'description' => 'string|nullable|max:500',
             'documents' => 'required',
             'documents.*' => 'file|mimes:pdf,doc,docx,txt|mimetypes:application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document|max:10240',
         ]);
@@ -94,7 +96,8 @@ class ChatbotController extends Controller
                     'title' => $validated['title'] . ' - ' . pathinfo($url, PATHINFO_FILENAME),
                     'content' => '', // Content extraction can be handled later
                     'source' => $url,
-                    'type' => 'upload'
+                    'type' => 'upload',
+                    'description' => $validated["description"]
                 ]);
             }
 
@@ -114,6 +117,7 @@ class ChatbotController extends Controller
         // ✅ Validate request
         $validated = $request->validate([
             'title' => 'required|string|min:2|max:100',
+            'description' => 'string|nullable|max:500',
             'type' => 'required|in:sql,json,csv,api',
             'apiUrl' => 'nullable|url|required_if:type,api',
             'credentials' => 'nullable|array',
@@ -138,7 +142,8 @@ class ChatbotController extends Controller
                         'content' => '', // TODO: Add extraction/parsing later
                         'source' => $url,
                         'metadata' => null,
-                        'type' => 'database'
+                        'type' => 'database',
+                        'description' => $validated["description"]
                     ]);
                 }
             }
@@ -156,7 +161,8 @@ class ChatbotController extends Controller
                 'content' => '', // maybe you’ll fetch data from API later
                 'source' => $validated['apiUrl'],
                 'metadata' => json_encode($metadata),
-                'type' => 'database'
+                'type' => 'database',
+                'description' => $validated["description"]
             ]);
         }
 
@@ -171,6 +177,7 @@ class ChatbotController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'description' => 'string|nullable|max:500',
             'scrapeUrls' => 'required|string|max:255',
         ]);
 
@@ -181,12 +188,74 @@ class ChatbotController extends Controller
             'title' => $validated['title'],
             'content' => '', // Content extraction can be handled later
             'source' => $validated["scrapeUrls"],
-            'type' => 'scrape'
+            'type' => 'scrape',
+            'description' => $validated["description"]
         ]);
 
         // Update chatbot's last_trained_at timestamp
         $chatbot->update([
             'last_trained_at' => now()->toDateTimeString(),
+        ]);
+
+        return redirect()->back();
+    }
+
+    public function deleteKnowledgeBase(Request $request, $slug)
+    {
+        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+
+        $validated = $request->validate([
+            'title' => 'nullable|string'     // For group deletion
+        ]);
+
+        $query = KnowledgeBase::where('chatbot_id', $chatbot->id)
+            ->where('user_id', Auth::id());
+
+        if (isset($validated['title'])) {
+            $query->where('title', 'like', $validated['title'] . '%');
+        } else {
+            return response()->json(['error' => 'Title must be provided'], 400);
+        }
+
+        $records = $query->get();
+
+        // Delete associated files from storage
+        foreach ($records as $record) {
+            if ($record->type === 'upload' || $record->type === 'database') {
+                FileUploadService::delete($record->source);
+            }
+        }
+
+        $query->delete();
+
+        return redirect()->back();
+    }
+
+    public function retrainBot(Request $request, $slug)
+    {
+        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+
+        // Verify the chatbot belongs to the authenticated user
+        if ($chatbot->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // Get all knowledge base records for this chatbot
+        $knowledgeBases = KnowledgeBase::where('chatbot_id', $chatbot->id)->get();
+
+        // Delete associated files from storage
+        foreach ($knowledgeBases as $record) {
+            if ($record->type === 'upload' || $record->type === 'database') {
+                FileUploadService::delete($record->source);
+            }
+        }
+
+        // Delete all knowledge base records for this chatbot
+        KnowledgeBase::where('chatbot_id', $chatbot->id)->delete();
+
+        // Reset the last_trained_at timestamp
+        $chatbot->update([
+            'last_trained_at' => null,
         ]);
 
         return redirect()->back();

@@ -56,7 +56,7 @@ export interface FormFieldProps {
     description?: string;
     secured?: boolean;
     className?: string;
-    info?: string;
+    optional?: boolean;
 }
 
 export interface NamedColors {
@@ -87,6 +87,4 @@ export interface ChatbotModel {
 export interface TrainingSheetProps {
     status: boolean;
     sheet: string | null | undefined;
-    editting?: boolean;
-    data?: any;
 }

@@ -10,23 +10,29 @@ import { Form } from '../ui/form';
 
 const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
+    description: z.string().optional(),
     scrapeUrls: z.string().min(2).max(100).nonempty(),
 });
 
-const ScrapeForm = ({ slug, setIsSheetOpen }: { slug: string; setIsSheetOpen: ({ sheet, status, editting }: { sheet: string; status: boolean; editting: boolean }) => void }) => {
+const ScrapeForm = ({
+    slug,
+    setIsSheetOpen,
+}: {
+    slug: string;
+    setIsSheetOpen: ({ sheet, status, editting }: { sheet: string; status: boolean; editting: boolean }) => void;
+}) => {
     const [isLoading, setIsLoading] = useState(false);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             title: '',
+            description: '',
             scrapeUrls: '',
         },
     });
 
     function onSubmit(values: z.infer<typeof formSchema>) {
         setIsLoading(true);
-
-        console.log(values)
 
         router.post(route('dashboard.chatbots.scrape-urls', { chatbot: slug }), values, {
             onSuccess: () => {
@@ -50,8 +56,17 @@ const ScrapeForm = ({ slug, setIsSheetOpen }: { slug: string; setIsSheetOpen: ({
                         name="title"
                         placeholder="E.g Business policy information"
                         label="Title"
-                        info="Add a title to the training data that reflects the information it provides."
                     />
+
+                    <CustomInput
+                        fieldType={FormFieldType.TEXTAREA}
+                        formControl={form.control}
+                        name="description"
+                        placeholder="E.g This data is meant to provide the chatbot the information regarding the policy of the business."
+                        label="Description"
+                        optional
+                    />
+
                     <CustomInput
                         fieldType={FormFieldType.INPUT}
                         formControl={form.control}

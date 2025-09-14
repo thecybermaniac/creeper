@@ -48,4 +48,23 @@ class FileUploadService
         }
         return $urls;
     }
+
+    public static function delete(string $fileUrl): bool
+    {
+        try {
+            // Extract the file path from the full URL
+            $baseUrl = env('SUPABASE_URL') . '/storage/v1/object/public/creeper/';
+            $filePath = str_replace($baseUrl, '', $fileUrl);
+
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . env('SUPABASE_SERVICE_ROLE_KEY'),
+            ])->delete(
+                env('SUPABASE_URL') . '/storage/v1/object/creeper/' . $filePath
+            );
+
+            return $response->successful();
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
 }

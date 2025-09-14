@@ -34,6 +34,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
                         Route::post('/upload-docs', [ChatbotController::class, "uploadDocs"])->name('chatbots.upload-docs');
                         Route::post('/import-docs', [ChatbotController::class, "importDocs"])->name('chatbots.import-docs');
                         Route::post('/import-docs', [ChatbotController::class, "scrapeUrls"])->name('chatbots.scrape-urls');
+                        Route::delete('/delete-training', [ChatbotController::class, "deleteKnowledgeBase"])->name('chatbots.deleteTraining');
+                        Route::post('/retrain', [ChatbotController::class, "retrainBot"])->name('chatbots.retrain');
                     });
 
                     Route::prefix("/builder")->group(function () {

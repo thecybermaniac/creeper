@@ -14,7 +14,7 @@ class BuilderController extends Controller
 {
     public function render($slug)
     {
-        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+        $chatbot = Chatbot::with("flow")->where('slug', $slug)->firstOrFail();
 
         return Inertia::render("dashboard/chatbot/builder/page", [
             'chatbot' => $chatbot
@@ -40,22 +40,25 @@ class BuilderController extends Controller
         }
 
         try {
-            $flow = BuiltFlow::create([
-                'user_id' => Auth::id(),
-                'chatbot_id' => $chatbot->id,
-                'name' => $request->name,
-                'flow_data' => json_encode($request->flow_data),
-                'status' => 'draft',
-            ]);
+            $builtflow = BuiltFlow::where("chatbot_id", $chatbot->id)->firstOrFail();
 
-            // return response()->json([
-            //     'message' => 'Flow saved successfully',
-            //     'flow' => $flow
-            // ], 201);
+            if ($builtflow) {
+                $builtflow->update([
+                    'flow_data' => json_encode($request->flow_data),
+                ]);
+            } else {
+                BuiltFlow::create([
+                    'user_id' => Auth::id(),
+                    'chatbot_id' => $chatbot->id,
+                    'name' => $request->name,
+                    'flow_data' => json_encode($request->flow_data),
+                    'status' => 'draft',
+                ]);
+            }
 
             return redirect()->back()->with('success', 'Flow saved successfully');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error saving flow');
+            return redirect()->back()->with('error', "'Error saving flow'");
         }
     }
 }

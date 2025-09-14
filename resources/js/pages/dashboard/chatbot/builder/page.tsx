@@ -25,8 +25,9 @@ import {
     useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { GitBranch, MessageSquare, Play, Redo, Save, Undo, Zap } from 'lucide-react';
+import { GitBranch, MessageSquare, Redo, Save, Trash2, Undo, X, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 // Define types for our nodes and data
 type FlowNodeData = {
@@ -42,26 +43,18 @@ type FlowEdge = Edge;
 // MessageNode Component with handles on all sides
 const MessageNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
-        <div
-            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
-        >
-
+        <div className="relative min-w-[150px] rounded-lg border-2 border-ring bg-black p-3 shadow-md">
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
-
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
-            <div
-                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
-            >
-                <MessageSquare
-                    className="h-3 w-3 text-[#3b82f6]"
-                />
+            <div className="mb-2 flex items-center justify-center gap-2 border-b border-ring pb-2">
+                <MessageSquare className="h-3 w-3 text-[#3b82f6]" />
                 <strong style={{ fontSize: '12px', color: '#3b82f6' }}>Message</strong>
             </div>
-            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.content || 'New message node'}</div>
+            <div className="line-clamp-1 max-w-[150px] text-center text-[10px] font-semibold text-muted">{data.content || 'New message node'}</div>
         </div>
     );
 };
@@ -69,22 +62,18 @@ const MessageNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
 // ConditionNode Component with handles on all sides
 const ConditionNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
-        <div
-            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
-        >
+        <div className="relative min-w-[150px] rounded-lg border-2 border-ring bg-black p-3 shadow-md">
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
-            <div
-                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
-            >
-                <GitBranch className='w-4 h-4 text-[#ef4444]' />
+            <div className="mb-2 flex items-center justify-center gap-2 border-b border-ring pb-2">
+                <GitBranch className="h-4 w-4 text-[#ef4444]" />
                 <strong style={{ fontSize: '12px', color: '#ef4444' }}>Condition</strong>
             </div>
-            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.condition || 'Condition not set'}</div>
+            <div className="line-clamp-1 max-w-[150px] text-center text-[10px] font-semibold text-muted">{data.condition || 'Condition not set'}</div>
         </div>
     );
 };
@@ -92,24 +81,20 @@ const ConditionNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
 // ApiCallNode Component with handles on all sides
 const ApiCallNode = ({ data, id }: { data: FlowNodeData; id: string }) => {
     return (
-        <div
-            className='p-3 bg-black border-ring border-2 min-w-[150px] rounded-lg shadow-md relative'
-        >
-
+        <div className="relative min-w-[150px] rounded-lg border-2 border-ring bg-black p-3 shadow-md">
             {/* Right Handle */}
             <Handle type="source" position={Position.Right} id={`${id}-right`} style={{ background: '#555', right: '-5px' }} isConnectable={true} />
-
 
             {/* Left Handle */}
             <Handle type="target" position={Position.Left} id={`${id}-left`} style={{ background: '#555', left: '-5px' }} isConnectable={true} />
 
-            <div
-                className='flex justify-center items-center mb-2 pb-2 border-b border-ring gap-2'
-            >
-                <Zap className='w-4 h-4 text-[#10b981]' />
+            <div className="mb-2 flex items-center justify-center gap-2 border-b border-ring pb-2">
+                <Zap className="h-4 w-4 text-[#10b981]" />
                 <strong style={{ fontSize: '12px', color: '#10b981' }}>API Call</strong>
             </div>
-            <div className='text-[10px] text-center font-semibold text-muted max-w-[150px] line-clamp-1'>{data.apiEndpoint || 'API endpoint not set'}</div>
+            <div className="line-clamp-1 max-w-[150px] text-center text-[10px] font-semibold text-muted">
+                {data.apiEndpoint || 'API endpoint not set'}
+            </div>
         </div>
     );
 };
@@ -126,10 +111,12 @@ const Sidebar = ({
     selectedNode,
     onUpdateNode,
     onClose,
+    onDeleteNode,
 }: {
-    selectedNode: FlowNode | null;
+    selectedNode?: FlowNode | null;
     onUpdateNode: (nodeId: string, data: FlowNodeData) => void;
     onClose: () => void;
+    onDeleteNode: (nodeId: string) => void;
 }) => {
     const onDragStart = (event: React.DragEvent<HTMLDivElement>, nodeType: string) => {
         event.dataTransfer.setData('application/reactflow', nodeType);
@@ -152,29 +139,40 @@ const Sidebar = ({
         onUpdateNode(selectedNode.id, newData);
     };
 
+    const handleDelete = () => {
+        if (selectedNode) {
+            onDeleteNode(selectedNode.id);
+            onClose();
+        }
+    };
+
     if (selectedNode) {
         return (
             <Card className="w-[550px] border-ring bg-background">
                 <CardHeader>
                     <CardTitle className="text-center text-lg text-muted capitalize">Edit {selectedNode.type} Node</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4 mt-4">
+                <CardContent className="mt-4 space-y-4">
                     {selectedNode.type === 'message' && (
                         <div className="space-y-2">
-                            <Label htmlFor="message-content" className='text-md font-medium !text-foreground'>Message Content</Label>
+                            <Label htmlFor="message-content" className="text-md font-medium !text-foreground">
+                                Message Content
+                            </Label>
                             <Textarea
                                 id="message-content"
                                 value={formData.content || ''}
                                 onChange={(e) => handleChange('content', e.target.value)}
                                 placeholder="Enter message content"
-                                className="h-64 w-[320px] px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
+                                className="h-64 w-full px-4 py-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
                             />
                         </div>
                     )}
 
                     {selectedNode.type === 'condition' && (
                         <div className="space-y-2">
-                            <Label htmlFor="condition" className='text-md font-medium !text-foreground'>Condition</Label>
+                            <Label htmlFor="condition" className="text-md font-medium !text-foreground">
+                                Condition
+                            </Label>
                             <Input
                                 id="condition"
                                 type="text"
@@ -188,7 +186,9 @@ const Sidebar = ({
 
                     {selectedNode.type === 'apiCall' && (
                         <div className="space-y-2">
-                            <Label htmlFor="api-endpoint" className='text-md font-medium !text-foreground'>API Endpoint</Label>
+                            <Label htmlFor="api-endpoint" className="text-md font-medium !text-foreground">
+                                API Endpoint
+                            </Label>
                             <Input
                                 id="api-endpoint"
                                 type="text"
@@ -196,12 +196,18 @@ const Sidebar = ({
                                 onChange={(e) => handleChange('apiEndpoint', e.target.value)}
                                 placeholder="Enter API endpoint"
                                 className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
-
                             />
                         </div>
                     )}
 
-                    <CustomButton onClick={onClose}>Close</CustomButton>
+                    <div className="flex flex-col gap-3">
+                        <CustomButton onClick={onClose} className="flex-1" icon={X} iconPosition='left'>
+                            Close
+                        </CustomButton>
+                        <CustomButton variant="destructive" onClick={handleDelete} icon={Trash2} iconPosition="left">
+                            Delete Node
+                        </CustomButton>
+                    </div>
                 </CardContent>
             </Card>
         );
@@ -210,8 +216,10 @@ const Sidebar = ({
     return (
         <Card className="w-96 border-ring bg-background">
             <CardHeader>
-                <CardTitle className="text-center text-muted text-lg">Flow Components</CardTitle>
-                <CardTitle className="text-center text-sm text-muted-foreground">Drag components to the canvas in the order of left to right.</CardTitle>
+                <CardTitle className="text-center text-lg text-muted">Flow Components</CardTitle>
+                <CardTitle className="text-center text-sm text-muted-foreground">
+                    Drag components to the canvas in the order of left to right.
+                </CardTitle>
             </CardHeader>
             <CardContent className="mt-4 space-y-4">
                 <div className="flex flex-col gap-4">
@@ -240,33 +248,83 @@ const Sidebar = ({
 };
 
 const BuilderPage = ({ chatbot }: { chatbot: any }) => {
-    const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
-    const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
+    // Parse saved flow data if it exists - handle both string and object formats
+    const savedFlow =
+        chatbot.flow && typeof chatbot.flow.flow_data === 'string' ? JSON.parse(chatbot.flow.flow_data) : chatbot.flow?.flow_data || null;
+
+    // Initialize nodes and edges with saved data or empty arrays
+    const [nodes, setNodes, onNodesChange] = useNodesState<Node>(savedFlow?.nodes || []);
+    const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(savedFlow?.edges || []);
+
     const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
     const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
 
     // Track connection history for undo/redo functionality
-    const history = useRef<Edge[][]>([]);
+    const history = useRef<{ nodes: Node[], edges: Edge[] }[]>([]);
     const historyIndex = useRef(-1);
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
+
+    // Set viewport if saved flow has viewport data
+    const onInit = useCallback(
+        (instance: ReactFlowInstance) => {
+            setReactFlowInstance(instance);
+            if (savedFlow?.viewport) {
+                instance.setViewport(savedFlow.viewport);
+            } else if (savedFlow?.nodes && savedFlow.nodes.length > 0) {
+                // If we have nodes but no viewport, fit the view to show all nodes
+                setTimeout(() => {
+                    instance.fitView();
+                }, 100);
+            }
+        },
+        [savedFlow?.viewport, savedFlow?.nodes],
+    );
+
+    // Initialize history with saved state or empty arrays
+    useEffect(() => {
+        if (savedFlow) {
+            history.current = [{ nodes: savedFlow.nodes || [], edges: savedFlow.edges || [] }];
+            historyIndex.current = 0;
+        } else {
+            history.current = [{ nodes: [], edges: [] }];
+            historyIndex.current = 0;
+        }
+        setCanUndo(historyIndex.current > 0);
+        setCanRedo(historyIndex.current < history.current.length - 1);
+    }, [savedFlow]);
+
+    // Add current state to history
+    const addToHistory = useCallback(() => {
+        const currentState = { 
+            nodes: JSON.parse(JSON.stringify(nodes)), 
+            edges: JSON.parse(JSON.stringify(edges)) 
+        };
+        
+        // If we're not at the end of history, remove future states
+        if (historyIndex.current < history.current.length - 1) {
+            history.current = history.current.slice(0, historyIndex.current + 1);
+        }
+        
+        // Add new state to history
+        history.current.push(currentState);
+        historyIndex.current = history.current.length - 1;
+        
+        // Update button states
+        setCanUndo(historyIndex.current > 0);
+        setCanRedo(historyIndex.current < history.current.length - 1);
+    }, [nodes, edges]);
 
     const onConnect = useCallback(
         (params: Connection) => {
             setEdges((eds) => {
                 const newEdges = addEdge({ ...params, type: 'smoothstep' }, eds);
-
-                // Add to history
-                if (historyIndex.current < history.current.length - 1) {
-                    // If we've undone some actions, remove the future history
-                    history.current = history.current.slice(0, historyIndex.current + 1);
-                }
-
-                history.current.push([...newEdges]);
-                historyIndex.current = history.current.length - 1;
-
+                addToHistory();
                 return newEdges;
             });
         },
-        [setEdges],
+        [setEdges, addToHistory],
     );
 
     const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
@@ -283,23 +341,51 @@ const BuilderPage = ({ chatbot }: { chatbot: any }) => {
                     return node;
                 }),
             );
+            addToHistory();
         },
-        [setNodes],
+        [setNodes, addToHistory],
+    );
+
+    // Function to delete a node and its connected edges
+    const deleteNode = useCallback(
+        (nodeId: string) => {
+            // First add current state to history
+            addToHistory();
+            
+            // Then perform the deletion
+            setNodes((nds) => nds.filter((node) => node.id !== nodeId));
+            setEdges((eds) => eds.filter((edge) => edge.source !== nodeId && edge.target !== nodeId));
+            setSelectedNode(null);
+            toast.success('Node deleted successfully');
+        },
+        [setNodes, setEdges, addToHistory],
     );
 
     const undo = useCallback(() => {
         if (historyIndex.current > 0) {
             historyIndex.current--;
-            setEdges(history.current[historyIndex.current]);
+            const previousState = history.current[historyIndex.current];
+            setNodes(previousState.nodes);
+            setEdges(previousState.edges);
+            
+            // Update button states
+            setCanUndo(historyIndex.current > 0);
+            setCanRedo(historyIndex.current < history.current.length - 1);
         }
-    }, [setEdges]);
+    }, [setNodes, setEdges]);
 
     const redo = useCallback(() => {
         if (historyIndex.current < history.current.length - 1) {
             historyIndex.current++;
-            setEdges(history.current[historyIndex.current]);
+            const nextState = history.current[historyIndex.current];
+            setNodes(nextState.nodes);
+            setEdges(nextState.edges);
+            
+            // Update button states
+            setCanUndo(historyIndex.current > 0);
+            setCanRedo(historyIndex.current < history.current.length - 1);
         }
-    }, [setEdges]);
+    }, [setNodes, setEdges]);
 
     const onDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
         event.preventDefault();
@@ -325,43 +411,58 @@ const BuilderPage = ({ chatbot }: { chatbot: any }) => {
                 data: { label: `${type} node` },
             };
 
+            // First add current state to history
+            addToHistory();
+            
+            // Then add the new node
             setNodes((nds) => nds.concat(newNode));
         },
-        [reactFlowInstance, setNodes],
+        [reactFlowInstance, setNodes, addToHistory],
     );
 
+    // Add history tracking for node changes
+    useEffect(() => {
+        // Skip initial render and don't add to history if we're restoring from history
+        if (historyIndex.current !== -1 && history.current.length > 0) {
+            const currentState = { nodes, edges };
+            const lastState = history.current[historyIndex.current];
+            
+            // Only add to history if the state has actually changed
+            if (JSON.stringify(currentState) !== JSON.stringify(lastState)) {
+                addToHistory();
+            }
+        }
+    }, [nodes, edges, addToHistory]);
+
     const saveFlow = useCallback(() => {
-        if (reactFlowInstance) {
+        if (reactFlowInstance && !isSaving) {
+            setIsSaving(true);
             const flow = reactFlowInstance.toObject();
 
             // Send to Laravel backend
-            router.post(route("dashboard.chatbots.builder.store", { chatbot: chatbot.slug }), {
-                name: `Flow for ${chatbot.name}`,
-                flow_data: flow,
-            }, {
-                onSuccess: () => {
-                    router.reload();
-                    setNodes([]);
-                    setEdges([]);
-                    history.current = [];
-                    historyIndex.current = -1;
-                    alert('Flow saved successfully!');
+            router.post(
+                route('dashboard.chatbots.builder.store', { chatbot: chatbot.slug }),
+                {
+                    name: `Flow for ${chatbot.name}`,
+                    flow_data: flow,
                 },
-                onError: (errors) => {
-                    alert('Error saving flow: ' + JSON.stringify(errors));
-                }
-            });
+                {
+                    onSuccess: () => {
+                        setIsSaving(false);
+                        toast.success('Flow builder has been successfully saved');
+                        router.reload();
+                    },
+                    onError: (errors) => {
+                        setIsSaving(false);
+                        console.error('Error saving flow:', errors);
+                        toast.error('Error saving flow: ' + JSON.stringify(errors));
+                    },
+                },
+            );
         }
-    }, [reactFlowInstance, chatbot.name]);
+    }, [reactFlowInstance, chatbot.name, chatbot.slug, isSaving]);
 
-    // Initialize history with empty edges
-    if (history.current.length === 0) {
-        history.current.push([]);
-        historyIndex.current = 0;
-    }
-
-    const canUndo = historyIndex.current > 0;
-    const canRedo = historyIndex.current < history.current.length - 1;
+    const hasSavedFlow = chatbot.flow && chatbot.flow.flow_data;
 
     return (
         <ChatbotLayout botName={chatbot.name} botStatus={chatbot.status}>
@@ -380,64 +481,76 @@ const BuilderPage = ({ chatbot }: { chatbot: any }) => {
                         <Redo className="h-4 w-4" />
                         Redo
                     </Button>
-                    <Button variant="outline">
-                        <GitBranch className="h-4 w-4" />
-                        View Flow
-                    </Button>
-                    {historyIndex.current > 0 &&
-                        <Button onClick={saveFlow}>
+                    {(nodes.length > 0 || edges.length > 0) && (
+                        <Button onClick={saveFlow} disabled={isSaving}>
                             <Save className="h-4 w-4" />
-                        </Button>}
+                            {isSaving ? 'Saving...' : 'Save'}
+                        </Button>
+                    )}
                 </div>
             </div>
 
-            <div className="flex h-[calc(100vh-250px)] gap-6">
+            <div className="flex h-[calc(100vh-250px)] gap-6" tabIndex={0}>
                 {/* Sidebar */}
-                <Sidebar selectedNode={null} onUpdateNode={updateNodeData} onClose={() => { }} />
+                <Sidebar 
+                    selectedNode={null} 
+                    onUpdateNode={updateNodeData} 
+                    onClose={() => {}} 
+                    onDeleteNode={deleteNode} 
+                />
 
-                <ReactFlow
-                    nodes={nodes as Node<FlowNodeData>[]}
-                    edges={edges}
-                    onNodesChange={onNodesChange}
-                    onEdgesChange={onEdgesChange}
-                    onConnect={onConnect}
-                    onInit={setReactFlowInstance}
-                    onDrop={onDrop}
-                    onDragOver={onDragOver}
-                    onNodeClick={onNodeClick}
-                    nodeTypes={nodeTypes}
-                    connectionLineType={ConnectionLineType.SmoothStep}
-                    fitView
-                    selectNodesOnDrag={false}
-                    deleteKeyCode={null} // Disable delete key for edges
-                    className="rounded-lg border-2 border-ring"
-                >
-                    <Controls />
-                    <MiniMap
-                        nodeColor={(n) => {
-                            if (n.type === 'message') return '#3b82f6';
-                            if (n.type === 'condition') return '#ef4444';
-                            if (n.type === 'apiCall') return '#10b981';
-                            return '#ff0';
-                        }}
-                        style={{ backgroundColor: 'black' }}
-                    />
-                    <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
-                </ReactFlow>
+                <div className="relative flex-1">
+                    <ReactFlow
+                        nodes={nodes as Node<FlowNodeData>[]}
+                        edges={edges}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onConnect={onConnect}
+                        onInit={onInit}
+                        onDrop={onDrop}
+                        onDragOver={onDragOver}
+                        onNodeClick={onNodeClick}
+                        nodeTypes={nodeTypes}
+                        connectionLineType={ConnectionLineType.SmoothStep}
+                        fitView
+                        selectNodesOnDrag={false}
+                        deleteKeyCode={['Delete', 'Backspace']} // Enable delete key for nodes
+                        className="rounded-lg border-2 border-ring"
+                    >
+                        <Controls />
+                        <MiniMap
+                            nodeColor={(n) => {
+                                if (n.type === 'message') return '#3b82f6';
+                                if (n.type === 'condition') return '#ef4444';
+                                if (n.type === 'apiCall') return '#10b981';
+                                return '#ff0';
+                            }}
+                            style={{ backgroundColor: 'black' }}
+                        />
+                        <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
+                    </ReactFlow>
 
-                {/* Canvas */}
-                {nodes.length === 0 && (
-                    <div className="absolute top-16 right-[26%] flex h-full items-center justify-center rounded-lg">
-                        <div className="text-center">
-                            <GitBranch className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
-                            <h3 className="mb-2 text-xl font-medium text-foreground">Visual Flow Builder</h3>
-                            <p className="mb-4 text-muted-foreground">Drag nodes from the sidebar to build your conversation flow</p>
+                    {/* Canvas - Only show welcome message if there are no nodes AND no saved flow */}
+                    {nodes.length === 0 && !hasSavedFlow && (
+                        <div className="absolute inset-0 flex items-center justify-center rounded-lg">
+                            <div className="text-center">
+                                <GitBranch className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
+                                <h3 className="mb-2 text-xl font-medium text-foreground">Visual Flow Builder</h3>
+                                <p className="mb-4 text-muted-foreground">Drag nodes from the sidebar to build your conversation flow</p>
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
 
                 {/* Right Sidebar - Node Editing */}
-                {selectedNode && <Sidebar selectedNode={selectedNode} onUpdateNode={updateNodeData} onClose={() => setSelectedNode(null)} />}
+                {selectedNode && (
+                    <Sidebar
+                        selectedNode={selectedNode}
+                        onUpdateNode={updateNodeData}
+                        onClose={() => setSelectedNode(null)}
+                        onDeleteNode={deleteNode}
+                    />
+                )}
             </div>
         </ChatbotLayout>
     );

@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class KnowledgeBase extends Model
 {
-    protected $fillable = ['user_id', 'chatbot_id', 'title', 'content', 'source', 'metadata', 'embedding', 'type'];
+    protected $fillable = ['user_id', 'chatbot_id', 'title', 'content', 'source', 'metadata', 'embedding', 'type', 'description'];
 }
