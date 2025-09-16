@@ -1,5 +1,4 @@
 import ChatbotLayout from '@/components/ChatbotLayout';
-import CustomButton from '@/components/CustomButton';
 import CustomInput, { FormFieldType } from '@/components/CustomInput';
 import FileDropzone from '@/components/FileDropzone';
 import { Button } from '@/components/ui/button';
@@ -11,6 +10,7 @@ import { router } from '@inertiajs/react';
 import { Briefcase, Eye, MessageSquare, Palette, Save, SendHorizonal, Smile, Sparkles, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import z from 'zod';
 
 const formSchema = z.object({
@@ -86,9 +86,10 @@ const CustomizationPage = ({ chatbot }: { chatbot: ChatbotModel }) => {
         router.post(route('dashboard.chatbots.customization.store', { chatbot: chatbot.slug }), formData, {
             forceFormData: true,
             onSuccess: () => {
-                router.reload()
+                router.reload();
                 form.reset();
                 setFile(null);
+                toast.success('Customization settings successfully applied');
             },
             onFinish: () => setIsLoading(false),
             onError: (error) => {
@@ -105,19 +106,10 @@ const CustomizationPage = ({ chatbot }: { chatbot: ChatbotModel }) => {
                     <p className="text-muted-foreground">Personalize your chatbot's appearance and personality</p>
                 </div>
 
-                <div className="flex gap-3 w-[200px]">
-                    <CustomButton
-                        type="button"
-                        onClick={handleSubmit(onSubmit)}
-                        loading={isLoading}
-                        disabled={isLoading}
-                        className="shadow-glow flex"
-                        icon={Save}
-                        iconPosition="left"
-                    >
-                        Save Changes
-                    </CustomButton>
-                </div>
+                <Button onClick={handleSubmit(onSubmit)} disabled={isLoading}>
+                    <Save className="h-4 w-4" />
+                    {isLoading ? 'Saving...' : 'Save'}
+                </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">

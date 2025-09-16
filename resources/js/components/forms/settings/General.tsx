@@ -21,7 +21,7 @@ const formSchema = z.object({
 
 const General = ({ chatbot }: { chatbot: ChatbotModel }) => {
     const [isLoading, setIsLoading] = useState(false);
-    const advancedSettings = JSON.parse(chatbot.advanced_settings);
+    const advancedSettings = JSON.parse(chatbot?.advanced_settings);
     console.log(chatbot.visibility);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
