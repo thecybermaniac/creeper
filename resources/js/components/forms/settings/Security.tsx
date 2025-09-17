@@ -20,14 +20,14 @@ const formSchema = z.object({
 
 const Security = ({ chatbot }: { chatbot: ChatbotModel }) => {
     const [isLoading, setIsLoading] = useState(false);
-    const chatbotAdvancedSettings = JSON.parse(chatbot.advanced_settings);
+    const chatbotAdvancedSettings = JSON.parse(chatbot?.advanced_settings);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         values: {
-            rateLimiting: chatbotAdvancedSettings.rateLimiting ?? true,
+            rateLimiting: chatbotAdvancedSettings?.rateLimiting ?? true,
             allowedDomains: '',
-            conversationLogging: chatbotAdvancedSettings.conversationLogging ?? true,
-            dataEncryption: chatbotAdvancedSettings.dataEncryption ?? true,
+            conversationLogging: chatbotAdvancedSettings?.conversationLogging ?? true,
+            dataEncryption: chatbotAdvancedSettings?.dataEncryption ?? true,
         },
     });
 

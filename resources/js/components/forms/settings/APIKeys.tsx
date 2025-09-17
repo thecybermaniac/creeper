@@ -8,9 +8,10 @@ import { Label } from '@/components/ui/label';
 import { ChatbotModel } from '@/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from '@inertiajs/react';
-import { Clipboard, Key, Save } from 'lucide-react';
+import { Check, Clipboard, Key, Save } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import z from 'zod';
 
 const formSchema = z.object({
@@ -19,11 +20,14 @@ const formSchema = z.object({
 
 const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
     const [isLoading, setIsLoading] = useState(false);
-    const chatbotAdvancedSettings = JSON.parse(chatbot.advanced_settings);
+    const [generating, setGenerating] = useState(false)
+    const chatbotAdvancedSettings = JSON.parse(chatbot?.advanced_settings);
+    const apiKeys = JSON.parse(chatbot?.api_keys);
+    const [copiedKey, setCopiedKey] = useState<string | null>(null);
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         values: {
-            developmentWebhookUrl: chatbotAdvancedSettings.webhookUrl ?? '',
+            developmentWebhookUrl: chatbotAdvancedSettings?.webhookUrl ?? '',
         },
     });
 
@@ -52,6 +56,38 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
             },
         });
     }
+
+    function generateNewKeys() {
+        setGenerating(true)
+        router.get(
+            route('dashboard.chatbots.settings.generateKeys', { chatbot: chatbot.slug }),
+            {},
+            {
+                onSuccess: () => {
+                    setGenerating(false)
+                    router.reload();
+                    toast.success('New API keys generated');
+                },
+                onError: (error) => {
+                    console.log(error);
+                },
+            },
+        );
+    }
+
+    const handleCopy = async (id: string) => {
+        const input = document.getElementById(id) as HTMLInputElement | null;
+        if (!input) return;
+
+        try {
+            await navigator.clipboard.writeText(input.value);
+            setCopiedKey(id);
+            setTimeout(() => setCopiedKey(null), 2000); // reset after 2s
+        } catch (err) {
+            console.error('Failed to copy: ', err);
+        }
+    };
+
     return (
         <Card className="border-ring bg-background">
             <CardHeader>
@@ -73,12 +109,12 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
                                         <Input
                                             id="publicKey"
                                             disabled
-                                            value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlmdnZmYm9tZHFlbWFjcWFrYmlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUxOTU3MTAsImV4cCI6MjA3MDc3MTcxMH0.r4i7CbWN6JnHXfzVdv7OoXB-7w45s5yKlndGQIeWRVc"
+                                            value={apiKeys?.publicKey}
                                             className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
                                         />
                                     </div>
-                                    <Button variant="ghost" className="absolute top-10 right-2">
-                                        <Clipboard />
+                                    <Button type="button" variant="ghost" onClick={() => handleCopy('publicKey')} className="absolute top-10 right-2">
+                                        {copiedKey === 'publicKey' ? <Check className="text-green-500" /> : <Clipboard />}
                                     </Button>
                                 </div>
                                 <div className="relative">
@@ -90,12 +126,12 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
                                             id="secretKey"
                                             type="password"
                                             disabled
-                                            value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlmdnZmYm9tZHFlbWFjcWFrYmlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUxOTU3MTAsImV4cCI6MjA3MDc3MTcxMH0.r4i7CbWN6JnHXfzVdv7OoXB-7w45s5yKlndGQIeWRVc"
+                                            value={apiKeys?.secretKey}
                                             className="h-14 w-full border-2 border-ring bg-input px-4 text-base placeholder:text-base placeholder:font-medium placeholder:text-input-text"
                                         />
                                     </div>
-                                    <Button variant="ghost" className="absolute top-10 right-2">
-                                        <Clipboard />
+                                    <Button type="button" variant="ghost" onClick={() => handleCopy('secretKey')} className="absolute top-10 right-2">
+                                        {copiedKey === 'secretKey' ? <Check className="text-green-500" /> : <Clipboard />}
                                     </Button>
                                 </div>
                                 <CustomInput
@@ -112,7 +148,7 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
                         )}
                         <div className="flex gap-3">
                             <div className="w-[200px]">
-                                <CustomButton type="button" variant="secondary">
+                                <CustomButton type="button" variant="secondary" onClick={generateNewKeys} loading={generating} disabled={generating}>
                                     Generate New Keys
                                 </CustomButton>
                             </div>

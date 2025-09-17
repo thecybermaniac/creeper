@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Chatbot extends Model
 {
     protected $fillable = [
-        "user_id",
-        "name",
-        "slug",
+        'user_id',
+        'name',
+        'slug',
         'avatar_url',
         'persona',
         'welcome_message',
@@ -19,7 +19,8 @@ class Chatbot extends Model
         'last_trained_at',
         'visibility',
         'advanced_settings',
-        'description'
+        'description',
+        'api_keys',
     ];
 
     public function flow(): HasOne

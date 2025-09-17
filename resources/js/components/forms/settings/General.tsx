@@ -30,7 +30,7 @@ const General = ({ chatbot }: { chatbot: ChatbotModel }) => {
             botId: `${chatbot.slug}-${chatbot.id}`,
             botDescription: 'Customer support chatbot for handling common inquiries',
             visibility: chatbot.visibility == 'public' ? true : false,
-            languageDetection: advancedSettings.languageDetection ?? true,
+            languageDetection: advancedSettings?.languageDetection ?? true,
         },
     });
 

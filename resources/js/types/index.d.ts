@@ -82,6 +82,7 @@ export interface ChatbotModel {
     last_trained_at: any;
     theme_settings: string;
     advanced_settings: string;
+    api_keys: string;
 }
 
 export interface TrainingSheetProps {

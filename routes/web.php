@@ -6,9 +6,6 @@ use App\Http\Controllers\Dashboard\Chatbot\SettingsController;
 use App\Http\Controllers\Dashboard\ChatbotController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
 use App\Http\Controllers\Dashboard\OnboardingController;
-use App\Http\Controllers\Dashboard\OrganizationsController;
-use App\Http\Controllers\Dashboard\SubscriptionPlanController;
-use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -17,55 +14,56 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::prefix("/dashboard")->group(function () {
+    Route::prefix('/dashboard')->group(function () {
         Route::get('/', function () {
-            return redirect()->route("dashboard.chatbots");
+            return redirect()->route('dashboard.chatbots');
         })->name('dashboard');
-        Route::middleware("onboarded")->name("dashboard.")->group(function () {
-            Route::prefix("/chatbots")->group(function () {
-                Route::get('/', [ChatbotsController::class, "view"])->name('chatbots');
-                Route::get('/new', [ChatbotsController::class, "create"])->name('chatbots.create');
-                Route::post('/new', [ChatbotsController::class, "store"])->name('chatbots.store');
-                Route::prefix("/{chatbot}")->group(function () {
-                    Route::get('/', [ChatbotController::class, "show"])->name('chatbots.show');
+        Route::middleware('onboarded')->name('dashboard.')->group(function () {
+            Route::prefix('/chatbots')->group(function () {
+                Route::get('/', [ChatbotsController::class, 'view'])->name('chatbots');
+                Route::get('/new', [ChatbotsController::class, 'create'])->name('chatbots.create');
+                Route::post('/new', [ChatbotsController::class, 'store'])->name('chatbots.store');
+                Route::prefix('/{chatbot}')->group(function () {
+                    Route::get('/', [ChatbotController::class, 'show'])->name('chatbots.show');
 
-                    Route::prefix("/training")->group(function () {
-                        Route::get('/', [ChatbotController::class, "trainingView"])->name('chatbots.training');
-                        Route::post('/upload-docs', [ChatbotController::class, "uploadDocs"])->name('chatbots.upload-docs');
-                        Route::post('/import-docs', [ChatbotController::class, "importDocs"])->name('chatbots.import-docs');
-                        Route::post('/import-docs', [ChatbotController::class, "scrapeUrls"])->name('chatbots.scrape-urls');
-                        Route::delete('/delete-training', [ChatbotController::class, "deleteKnowledgeBase"])->name('chatbots.deleteTraining');
-                        Route::post('/retrain', [ChatbotController::class, "retrainBot"])->name('chatbots.retrain');
+                    Route::prefix('/training')->group(function () {
+                        Route::get('/', [ChatbotController::class, 'trainingView'])->name('chatbots.training');
+                        Route::post('/upload-docs', [ChatbotController::class, 'uploadDocs'])->name('chatbots.upload-docs');
+                        Route::post('/import-docs', [ChatbotController::class, 'importDocs'])->name('chatbots.import-docs');
+                        Route::post('/import-docs', [ChatbotController::class, 'scrapeUrls'])->name('chatbots.scrape-urls');
+                        Route::delete('/delete-training', [ChatbotController::class, 'deleteKnowledgeBase'])->name('chatbots.deleteTraining');
+                        Route::post('/retrain', [ChatbotController::class, 'retrainBot'])->name('chatbots.retrain');
                     });
 
-                    Route::prefix("/builder")->group(function () {
-                        Route::get('/', [BuilderController::class, "render"])->name('chatbots.builder');
+                    Route::prefix('/builder')->group(function () {
+                        Route::get('/', [BuilderController::class, 'render'])->name('chatbots.builder');
                         Route::post('/', [BuilderController::class, 'store'])->name('chatbots.builder.store');
                     });
 
-                    Route::prefix("/customization")->group(function () {
-                        Route::get('/', [CustomizationController::class, "render"])->name('chatbots.customization');
-                        Route::post('/', [CustomizationController::class, "store"])->name('chatbots.customization.store');
+                    Route::prefix('/customization')->group(function () {
+                        Route::get('/', [CustomizationController::class, 'render'])->name('chatbots.customization');
+                        Route::post('/', [CustomizationController::class, 'store'])->name('chatbots.customization.store');
                     });
 
-                    Route::prefix("/settings")->group(function () {
-                        Route::get("/", [SettingsController::class, "render"])->name("chatbots.settings");
-                        Route::post("/", [SettingsController::class, "store"])->name("chatbots.settings.store");
-                        Route::get("/deleteChatbot", [SettingsController::class, "delete"])->name("chatbots.settings.delete");
+                    Route::prefix('/settings')->group(function () {
+                        Route::get('/', [SettingsController::class, 'render'])->name('chatbots.settings');
+                        Route::post('/', [SettingsController::class, 'store'])->name('chatbots.settings.store');
+                        Route::get('/deleteChatbot', [SettingsController::class, 'delete'])->name('chatbots.settings.delete');
+                        Route::get('/generate-new-api-key', [SettingsController::class, 'generateNewKeys'])->name('chatbots.settings.generateKeys');
                     });
 
-                    Route::get('/edit', [ChatbotController::class, "edit"])->name('chatbots.edit');
-                    Route::post('/edit', [ChatbotController::class, "update"])->name('chatbots.update');
-                    Route::delete('/', [ChatbotController::class, "destroy"])->name('chatbots.delete');
+                    Route::get('/edit', [ChatbotController::class, 'edit'])->name('chatbots.edit');
+                    Route::post('/edit', [ChatbotController::class, 'update'])->name('chatbots.update');
+                    Route::delete('/', [ChatbotController::class, 'destroy'])->name('chatbots.delete');
                 });
             });
         });
-        Route::prefix("/onboarding")->middleware("not-onboarded")->name("onboarding.")->group(function () {
-            Route::get('/', [OnboardingController::class, "render"])->name("main");
-            Route::post('/', [OnboardingController::class, "store"])->name("submit");
+        Route::prefix('/onboarding')->middleware('not-onboarded')->name('onboarding.')->group(function () {
+            Route::get('/', [OnboardingController::class, 'render'])->name('main');
+            Route::post('/', [OnboardingController::class, 'store'])->name('submit');
         });
     });
 });
 
-require __DIR__ . '/settings.php';
-require __DIR__ . '/auth.php';
+require __DIR__.'/settings.php';
+require __DIR__.'/auth.php';
