@@ -157,7 +157,7 @@
     }
 
     body {
-        @apply h-screen bg-background text-foreground;
+        @apply bg-background text-foreground;
     }
 
     .scrollbar-hide {

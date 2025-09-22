@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, Bot, Brush, ChevronRight, Database, FlaskConical, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
+import { BarChart3, Bot, Brush, ChevronRight, Database, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
 
 export const AppSiderbar = () => {
     const location = usePage();
@@ -11,11 +11,10 @@ export const AppSiderbar = () => {
         { title: 'Builder', href: `/dashboard/chatbots/${bot}/builder`, icon: Bot },
         { title: 'Training', href: `/dashboard/chatbots/${bot}/training`, icon: Database },
         { title: 'Customization', href: `/dashboard/chatbots/${bot}/customization`, icon: Brush },
-        { title: 'Testing', href: `/dashboard/chatbots/${bot}/testing`, icon: FlaskConical },
         { title: 'Integrations', href: `/dashboard/chatbots/${bot}/integrations`, icon: Puzzle },
         { title: 'Conversations', href: `/dashboard/chatbots/${bot}/conversations`, icon: MessageSquare },
         { title: 'Analytics', href: `/dashboard/chatbots/${bot}/analytics`, icon: Zap },
-        { title: 'Settings', href: `/dashboard/chatbots/${bot}/settings`, icon: Settings },
+        { title: 'Settings', href: `/dashboard/chatbots/${bot}/settings${window.location.search}`, icon: Settings },
     ];
 
     return (
@@ -23,7 +22,13 @@ export const AppSiderbar = () => {
             <nav className="flex-1 p-4">
                 <ul className="space-y-2">
                     {chatbotMenuItems.map((item) => {
-                        const isActive = location.url == item.href;
+                        const currentPath = location.url.split('?')[0];
+                        const cleanCurrent = currentPath.replace(/\/$/, '');
+
+                        const itemPath = item.href.split('?')[0];
+                        const cleanItem = itemPath.replace(/\/$/, '');
+
+                        const isActive = cleanCurrent === cleanItem;
                         const Icon = item.icon;
 
                         return (

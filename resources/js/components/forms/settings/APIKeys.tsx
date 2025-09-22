@@ -20,7 +20,7 @@ const formSchema = z.object({
 
 const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
     const [isLoading, setIsLoading] = useState(false);
-    const [generating, setGenerating] = useState(false)
+    const [generating, setGenerating] = useState(false);
     const chatbotAdvancedSettings = JSON.parse(chatbot?.advanced_settings);
     const apiKeys = JSON.parse(chatbot?.api_keys);
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -58,15 +58,15 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
     }
 
     function generateNewKeys() {
-        setGenerating(true)
+        setGenerating(true);
         router.get(
             route('dashboard.chatbots.settings.generateKeys', { chatbot: chatbot.slug }),
             {},
             {
                 onSuccess: () => {
-                    setGenerating(false)
+                    setGenerating(false);
+                    setTimeout(() => toast.success('New API keys generated'), 100);
                     router.reload();
-                    toast.success('New API keys generated');
                 },
                 onError: (error) => {
                     console.log(error);
@@ -141,9 +141,6 @@ const APIKeys = ({ chatbot }: { chatbot: ChatbotModel }) => {
                                     label="Webhook URL"
                                     placeholder="E.g http://example-webhook-url.com/example-route"
                                 />
-                                <Button variant="ghost" className="absolute top-10 right-2">
-                                    <Save />
-                                </Button>
                             </>
                         )}
                         <div className="flex gap-3">

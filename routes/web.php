@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Dashboard\Chatbot\BuilderController;
 use App\Http\Controllers\Dashboard\Chatbot\CustomizationController;
+use App\Http\Controllers\Dashboard\Chatbot\IntegrationsController;
 use App\Http\Controllers\Dashboard\Chatbot\SettingsController;
 use App\Http\Controllers\Dashboard\ChatbotController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
@@ -43,6 +44,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::prefix('/customization')->group(function () {
                         Route::get('/', [CustomizationController::class, 'render'])->name('chatbots.customization');
                         Route::post('/', [CustomizationController::class, 'store'])->name('chatbots.customization.store');
+                    });
+
+                    Route::prefix('/integrations')->group(function () {
+                        Route::get('/', [IntegrationsController::class, 'render'])->name('chatbots.integrations');
+                        Route::get('/{platform}', [IntegrationsController::class, 'setup'])->name('chatbots.integrations.setup');
                     });
 
                     Route::prefix('/settings')->group(function () {

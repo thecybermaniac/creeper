@@ -5,14 +5,19 @@ import { AppSiderbar } from './AppSiderbar';
 
 const ChatbotLayout = ({ children, botName, botStatus }: { children: React.ReactNode; botName: string; botStatus: string }) => {
     return (
-        <div className="min-h-screen bg-background">
+        <div className="flex min-h-screen flex-col bg-input/40">
+            {/* Header */}
             <AppHeader links={[{ name: 'Chatbots', href: route('dashboard.chatbots') }, { name: botName }]} isChatbot botStatus={botStatus} />
 
-            <div className="flex pt-14">
+            {/* Content area */}
+            <div className="flex flex-1 pt-14">
                 <AppSiderbar />
-                <main className="ml-64 flex-1 p-8">{children}</main>
-                <Toaster position="top-right" richColors />
+
+                {/* Main content with background filling the rest */}
+                <main className="ml-64 min-h-[calc(100dvh-56px)] flex-1 p-8">{children}</main>
             </div>
+
+            <Toaster position="top-right" richColors />
         </div>
     );
 };

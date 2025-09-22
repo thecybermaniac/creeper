@@ -15,6 +15,13 @@ class SettingsController extends Controller
     {
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
 
+        if (! request()->has('tab')) {
+            return redirect()->route('dashboard.chatbots.settings', [
+                'chatbot' => $chatbot->slug,
+                'tab' => 'general',
+            ]);
+        }
+
         return Inertia::render('dashboard/chatbot/settings/page', [
             'chatbot' => $chatbot,
         ]);
