@@ -4,7 +4,7 @@ import Gmail from '@/components/setup/Gmail';
 import Slack from '@/components/setup/Slack';
 import Telegram from '@/components/setup/Telegram';
 import WhatsApp from '@/components/setup/WhatsApp';
-import Widget from '@/components/setup/Widget';
+import JavaScriptSnippet from '@/components/setup/Widget';
 import { ChatbotModel } from '@/types';
 import { usePage } from '@inertiajs/react';
 
@@ -18,8 +18,8 @@ const RenderSetUpWizard = ({ platform }: { platform: string }) => {
             return <Gmail />;
         case 'telegram':
             return <Telegram />;
-        case 'widget':
-            return <Widget />;
+        case 'js-snippet':
+            return <JavaScriptSnippet />;
         case 'whatsapp':
             return <WhatsApp />;
         default:

@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChatbotModel } from '@/types';
 import { router } from '@inertiajs/react';
-import { AlertCircle, CheckCircle, Clock, ExternalLink, Globe, Plus, Settings } from 'lucide-react';
-import { SiDiscord, SiGmail, SiSlack, SiTelegram, SiWhatsapp } from 'react-icons/si';
+import { AlertCircle, CheckCircle, Clock, ExternalLink, Plus, Settings } from 'lucide-react';
+import { SiDiscord, SiGmail, SiJavascript, SiSlack, SiTelegram, SiWhatsapp } from 'react-icons/si';
 
 const integrations = [
     {
@@ -28,6 +28,16 @@ const integrations = [
         color: '#EA4335',
     },
     {
+        name: 'JavaScript Code Snippet',
+        slug: 'js-snippet',
+        description: 'Embed chat widget on your website using a javascript snippet',
+        icon: SiJavascript,
+        status: 'available',
+        category: 'web',
+        setupTime: '2 minutes',
+        color: '#F7DF1E',
+    },
+    {
         name: 'Slack',
         slug: 'slack',
         description: 'Conect your chabot to Slack',
@@ -46,15 +56,6 @@ const integrations = [
         category: 'messaging',
         setupTime: '5 minutes',
         color: '#0088CC',
-    },
-    {
-        name: 'Website Widget',
-        slug: 'widget',
-        description: 'Embed chat widget on your website',
-        icon: Globe,
-        status: 'connected',
-        category: 'web',
-        setupTime: '2 minutes',
     },
     {
         name: 'WhatsApp Business',
