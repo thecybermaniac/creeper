@@ -5,18 +5,22 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Chatbot;
 use App\Models\KnowledgeBase;
+use App\Services\EmbeddingService;
 use App\Services\FileUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
+use PhpOffice\PhpWord\IOFactory as WordIOFactory;
+use Smalot\PdfParser\Parser as PdfParser;
 
 class ChatbotController extends Controller
 {
     public function show($slug)
     {
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
-        return Inertia::render("dashboard/chatbot/page", [
+
+        return Inertia::render('dashboard/chatbot/page', [
             'botName' => $chatbot->name,
             'botStatus' => $chatbot->status,
         ]);
@@ -36,6 +40,7 @@ class ChatbotController extends Controller
         $grouped = $knowledgeBases->groupBy(function ($item) {
             // If title is "BaseTitle - filename", strip off the filename part
             $parts = explode(' - ', $item->title, 2);
+
             return $parts[0]; // base title
         });
 
@@ -60,11 +65,11 @@ class ChatbotController extends Controller
             ];
         })->values();
 
-        return Inertia::render("dashboard/chatbot/training/page", [
+        return Inertia::render('dashboard/chatbot/training/page', [
             'botName' => $chatbot->name,
             'botStatus' => $chatbot->status,
             'slug' => $chatbot->slug,
-            'knowledgeBases' => $data
+            'knowledgeBases' => $data,
         ]);
     }
 
@@ -82,26 +87,40 @@ class ChatbotController extends Controller
         foreach ($request->file('documents') as $file) {
             if ($file->getSize() === 0) {
                 return response()->json([
-                    'error' => 'One of the uploaded files is empty or invalid.'
+                    'error' => 'One of the uploaded files is empty or invalid.',
                 ], 422);
             }
         }
 
-        if ($request->hasFile("documents")) {
+        if ($request->hasFile('documents')) {
             $docUrls = FileUploadService::uploadMultiple($request->file('documents'), 'chatbot-docs');
-            foreach ($docUrls as $url) {
-                KnowledgeBase::create([
-                    'user_id' => Auth::id(),
-                    'chatbot_id' => $chatbot->id,
-                    'title' => $validated['title'] . ' - ' . pathinfo($url, PATHINFO_FILENAME),
-                    'content' => '', // Content extraction can be handled later
-                    'source' => $url,
-                    'type' => 'upload',
-                    'description' => $validated["description"]
-                ]);
+
+            foreach ($request->file('documents') as $i => $file) {
+                $url = $docUrls[$i];
+
+                // ✅ Extract file content
+                $content = $this->extractContent($file);
+
+                if ($content) {
+                    // ✅ Generate chunked embeddings
+                    $chunks = EmbeddingService::generateChunks($content);
+
+                    foreach ($chunks as $index => $chunkData) {
+                        KnowledgeBase::create([
+                            'user_id' => Auth::id(),
+                            'chatbot_id' => $chatbot->id,
+                            'title' => $validated['title'].' - '.pathinfo($url, PATHINFO_FILENAME)." (part {$index})",
+                            'content' => $chunkData['content'],
+                            'source' => $url,
+                            'type' => 'upload',
+                            'description' => $validated['description'],
+                            'embedding' => '[' . implode(',', $chunkData['embedding']) . ']',
+                        ]);
+                    }
+                }
             }
 
-            // Update chatbot's last_trained_at timestamp
+            // ✅ Update chatbot's last_trained_at timestamp
             $chatbot->update([
                 'last_trained_at' => now()->toDateTimeString(),
             ]);
@@ -128,7 +147,7 @@ class ChatbotController extends Controller
 
         if ($validated['type'] !== 'api') {
             // ✅ Handle file uploads
-            if ($request->hasFile("documents")) {
+            if ($request->hasFile('documents')) {
                 $docUrls = FileUploadService::uploadMultiple(
                     $request->file('documents'),
                     'chatbot-docs'
@@ -138,12 +157,12 @@ class ChatbotController extends Controller
                     KnowledgeBase::create([
                         'user_id' => Auth::id(),
                         'chatbot_id' => $chatbot->id,
-                        'title' => $validated['title'] . ' - ' . pathinfo($url, PATHINFO_FILENAME),
+                        'title' => $validated['title'].' - '.pathinfo($url, PATHINFO_FILENAME),
                         'content' => '', // TODO: Add extraction/parsing later
                         'source' => $url,
                         'metadata' => null,
                         'type' => 'database',
-                        'description' => $validated["description"]
+                        'description' => $validated['description'],
                     ]);
                 }
             }
@@ -162,7 +181,7 @@ class ChatbotController extends Controller
                 'source' => $validated['apiUrl'],
                 'metadata' => json_encode($metadata),
                 'type' => 'database',
-                'description' => $validated["description"]
+                'description' => $validated['description'],
             ]);
         }
 
@@ -181,15 +200,14 @@ class ChatbotController extends Controller
             'scrapeUrls' => 'required|string|max:255',
         ]);
 
-
         KnowledgeBase::create([
             'user_id' => Auth::id(),
             'chatbot_id' => $chatbot->id,
             'title' => $validated['title'],
             'content' => '', // Content extraction can be handled later
-            'source' => $validated["scrapeUrls"],
+            'source' => $validated['scrapeUrls'],
             'type' => 'scrape',
-            'description' => $validated["description"]
+            'description' => $validated['description'],
         ]);
 
         // Update chatbot's last_trained_at timestamp
@@ -205,14 +223,14 @@ class ChatbotController extends Controller
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
 
         $validated = $request->validate([
-            'title' => 'nullable|string'     // For group deletion
+            'title' => 'nullable|string',     // For group deletion
         ]);
 
         $query = KnowledgeBase::where('chatbot_id', $chatbot->id)
             ->where('user_id', Auth::id());
 
         if (isset($validated['title'])) {
-            $query->where('title', 'like', $validated['title'] . '%');
+            $query->where('title', 'like', $validated['title'].'%');
         } else {
             return response()->json(['error' => 'Title must be provided'], 400);
         }
@@ -273,5 +291,56 @@ class ChatbotController extends Controller
         }
 
         return null;
+    }
+
+    private function extractContent($file): string
+    {
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        switch ($extension) {
+            case 'txt':
+                return file_get_contents($file->getRealPath());
+
+            case 'pdf':
+                $parser = new PdfParser;
+                $pdf = $parser->parseFile($file->getRealPath());
+
+                return $pdf->getText();
+
+            case 'docx':
+            case 'doc':
+                try {
+                    $phpWord = WordIOFactory::load($file->getRealPath());
+                    $writer = WordIOFactory::createWriter($phpWord, 'HTML');
+
+                    // Temp file
+                    $tempFile = tempnam(sys_get_temp_dir(), 'docx');
+                    $writer->save($tempFile);
+
+                    // Load HTML and clean it
+                    $html = file_get_contents($tempFile);
+                    unlink($tempFile);
+
+                    // 1. Remove style/script blocks
+                    $html = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $html);
+                    $html = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $html);
+
+                    // 2. Convert HTML entities (&nbsp; -> space, etc.)
+                    $html = html_entity_decode($html, ENT_QUOTES | ENT_HTML5);
+
+                    // 3. Strip all tags (keep just the readable text)
+                    $text = strip_tags($html);
+
+                    // 4. Normalize whitespace
+                    $text = preg_replace('/\s+/', ' ', $text);
+
+                    return trim($text);
+                } catch (\Exception $e) {
+                    return '';
+                }
+
+            default:
+                return '';
+        }
     }
 }
