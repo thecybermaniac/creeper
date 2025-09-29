@@ -10,6 +10,7 @@ use App\Services\FileUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use PhpOffice\PhpWord\IOFactory as WordIOFactory;
 use Smalot\PdfParser\Parser as PdfParser;
@@ -81,7 +82,7 @@ class ChatbotController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'string|nullable|max:500',
             'documents' => 'required',
-            'documents.*' => 'file|mimes:pdf,doc,docx,txt|mimetypes:application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document|max:10240',
+            'documents.*' => 'file|mimes:pdf,doc,docx,txt|max:10240',
         ]);
 
         foreach ($request->file('documents') as $file) {

@@ -14,35 +14,49 @@ class EmbeddingService
      */
     public static function chunkText(string $text, int $chunkSize = 500, int $overlap = 50): array
     {
-        // Normalize whitespace
-        $text = preg_replace('/\s+/', ' ', trim($text));
-
-        // Split into sentences (simple regex split by ., !, ? + space)
-        $sentences = preg_split('/(?<=[.?!])\s+/', $text);
+        // Normalize whitespace (keep paragraph breaks)
+        $text = preg_replace("/[ \t]+/", ' ', $text);
+        $paragraphs = preg_split("/\n\s*\n/", trim($text)); // split on blank lines
 
         $chunks = [];
-        $currentChunk = '';
 
-        foreach ($sentences as $sentence) {
-            // If adding this sentence exceeds the chunk size
-            if (mb_strlen($currentChunk.' '.$sentence) > $chunkSize) {
-                $chunks[] = trim($currentChunk);
-
-                // Overlap: take last N characters from previous chunk
-                if ($overlap > 0 && ! empty($chunks)) {
-                    $lastChunk = end($chunks);
-                    $overlapText = mb_substr($lastChunk, -$overlap);
-                    $currentChunk = $overlapText.' '.$sentence;
-                } else {
-                    $currentChunk = $sentence;
-                }
-            } else {
-                $currentChunk .= ' '.$sentence;
+        foreach ($paragraphs as $paragraph) {
+            $paragraph = trim($paragraph);
+            if (mb_strlen($paragraph) === 0) {
+                continue;
             }
-        }
 
-        if (! empty($currentChunk)) {
-            $chunks[] = trim($currentChunk);
+            // If paragraph is short enough, just push it
+            if (mb_strlen($paragraph) <= $chunkSize) {
+                $chunks[] = $paragraph;
+
+                continue;
+            }
+
+            // Otherwise split paragraph into sentences
+            $sentences = preg_split('/(?<=[.?!])\s+/', $paragraph);
+            $currentChunk = '';
+
+            foreach ($sentences as $sentence) {
+                if (mb_strlen($currentChunk.' '.$sentence) > $chunkSize) {
+                    $chunks[] = trim($currentChunk);
+
+                    // Overlap handling
+                    if ($overlap > 0 && ! empty($chunks)) {
+                        $lastChunk = end($chunks);
+                        $overlapText = mb_substr($lastChunk, -$overlap);
+                        $currentChunk = $overlapText.' '.$sentence;
+                    } else {
+                        $currentChunk = $sentence;
+                    }
+                } else {
+                    $currentChunk .= ' '.$sentence;
+                }
+            }
+
+            if (! empty($currentChunk)) {
+                $chunks[] = trim($currentChunk);
+            }
         }
 
         return $chunks;
@@ -106,9 +120,9 @@ class EmbeddingService
     /**
      * Generate embeddings for all text chunks.
      */
-    public static function generateChunks(string $text, int $chunkSize = 500): array
+    public static function generateChunks(string $text, int $chunkSize = 500, int $overlap = 50): array
     {
-        $chunks = self::chunkText($text, $chunkSize);
+        $chunks = self::chunkText($text, $chunkSize, $overlap);
         $results = [];
 
         foreach ($chunks as $chunk) {
@@ -116,7 +130,7 @@ class EmbeddingService
             if ($embedding) {
                 $results[] = [
                     'content' => $chunk,
-                    'embedding' => $embedding,
+                    'embedding' => $embedding, // ✅ ensures DB can store it
                 ];
             }
         }
