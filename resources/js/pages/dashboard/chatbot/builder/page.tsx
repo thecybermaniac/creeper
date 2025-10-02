@@ -1,110 +1,129 @@
+'use client';
+
 import ChatbotLayout from '@/components/ChatbotLayout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { ChatbotModel } from '@/types';
 import { Edit, MessageSquare, Plus, Save, Trash2, X, Zap } from 'lucide-react';
 import { useState } from 'react';
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { router } from '@inertiajs/react';
+import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
+
 type ResponseType = 'message' | 'api';
 
-interface ApiKey {
-    id: string;
-    name: string;
-    value: string;
-}
+const apiKeySchema = z.object({
+    id: z.string(),
+    name: z.string().min(1, 'Header name is required'),
+    value: z.string().min(1, 'Value is required'),
+});
 
-interface Rule {
-    id: string;
-    condition: string;
-    responseType: ResponseType;
-    message?: string;
-    apiUrl?: string;
-    apiKeys?: ApiKey[];
-}
+const ruleSchema = z
+    .object({
+        id: z.string().optional(),
+        condition: z.string().min(1, 'Condition is required'),
+        responseType: z.enum(['message', 'api']),
+        message: z.string().optional(),
+        apiUrl: z.string().optional(),
+        apiKeys: z.array(apiKeySchema).optional(),
+    })
+    .refine(
+        (data) => {
+            if (data.responseType === 'api' && !data.apiUrl) {
+                return false;
+            }
+            return true;
+        },
+        {
+            message: 'API URL is required when response type is API',
+            path: ['apiUrl'],
+        },
+    );
+
+type RuleFormValues = z.infer<typeof ruleSchema>;
 
 export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
-    const [rules, setRules] = useState<Rule[]>([]);
+    const [rules, setRules] = useState<RuleFormValues[]>([]);
     const [isSheetOpen, setIsSheetOpen] = useState(false);
-    const [editingRule, setEditingRule] = useState<Rule | null>(null);
-    const [currentRule, setCurrentRule] = useState<Rule>({
-        id: '',
-        condition: '',
-        responseType: 'message',
-        message: '',
-        apiKeys: [],
-    });
+    const [editingRule, setEditingRule] = useState<RuleFormValues | null>(null);
 
-    const openAddSheet = () => {
-        setEditingRule(null);
-        setCurrentRule({
-            id: '',
+    const form = useForm<RuleFormValues>({
+        resolver: zodResolver(ruleSchema),
+        defaultValues: {
             condition: '',
             responseType: 'message',
             message: '',
+            apiUrl: '',
+            apiKeys: [],
+        },
+    });
+
+    const { control, handleSubmit, reset, watch } = form;
+    const { fields, append, remove } = useFieldArray({
+        control,
+        name: 'apiKeys',
+    });
+
+    const responseType = watch('responseType');
+
+    const openAddSheet = () => {
+        setEditingRule(null);
+        reset({
+            condition: '',
+            responseType: 'message',
+            message: '',
+            apiUrl: '',
             apiKeys: [],
         });
         setIsSheetOpen(true);
     };
 
-    const openEditSheet = (rule: Rule) => {
+    const openEditSheet = (rule: RuleFormValues) => {
         setEditingRule(rule);
-        setCurrentRule({ ...rule });
+        reset(rule);
         setIsSheetOpen(true);
     };
 
-    const removeRule = (id: string) => {
+    const removeRule = (id?: string) => {
+        if (!id) return;
         setRules(rules.filter((rule) => rule.id !== id));
     };
 
-    const updateCurrentRule = (field: keyof Rule, value: string) => {
-        setCurrentRule((prev) => ({ ...prev, [field]: value }));
-    };
+    const onSubmit = (values: RuleFormValues) => {
+        console.log('Submitting values:', values);
 
-    const updateResponseType = (type: ResponseType) => {
-        setCurrentRule((prev) => ({
-            ...prev,
-            responseType: type,
-            message: '',
-            apiUrl: '',
-            apiKeys: type === 'api' ? [{ id: Date.now().toString(), name: '', value: '' }] : [],
-        }));
-    };
-
-    const addApiKey = () => {
-        setCurrentRule((prev) => ({
-            ...prev,
-            apiKeys: [...(prev.apiKeys || []), { id: Date.now().toString(), name: '', value: '' }],
-        }));
-    };
-
-    const removeApiKey = (apiKeyId: string) => {
-        setCurrentRule((prev) => ({
-            ...prev,
-            apiKeys: (prev.apiKeys || []).filter((key) => key.id !== apiKeyId),
-        }));
-    };
-
-    const updateApiKey = (apiKeyId: string, field: 'name' | 'value', value: string) => {
-        setCurrentRule((prev) => ({
-            ...prev,
-            apiKeys: (prev.apiKeys || []).map((key) => (key.id === apiKeyId ? { ...key, [field]: value } : key)),
-        }));
-    };
-
-    const saveRule = () => {
+        // If editing, pass the rule ID for update, otherwise create new
         if (editingRule) {
-            setRules(rules.map((rule) => (rule.id === editingRule.id ? currentRule : rule)));
+            // router.put(`/rules/${editingRule.id}`, values, {
+            //     onSuccess: () => {
+            //         setIsSheetOpen(false);
+            //         reset();
+            //     },
+            //     onError: (errors) => {
+            //         console.error('Validation errors:', errors);
+            //     },
+            // });
+            console.log('Editting');
         } else {
-            setRules([...rules, { ...currentRule, id: Date.now().toString() }]);
+            router.post(route('dashboard.chatbots.builder.store', {chatbot: chatbot.slug}), values, {
+                onSuccess: () => {
+                    setIsSheetOpen(false);
+                    reset();
+                },
+                onError: (errors) => {
+                    console.error('Validation errors:', errors);
+                },
+            });
         }
-        setIsSheetOpen(false);
     };
 
     return (
@@ -121,17 +140,15 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                 </Button>
             </div>
 
-            <Card className='bg-background border-ring'>
+            <Card className="border-ring bg-background">
                 <CardHeader className="border-b border-ring/70">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="mb-4 flex items-center justify-between">
                         <CardTitle>Rules</CardTitle>
+                        <Button onClick={openAddSheet} variant="secondary">
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add Rule
+                        </Button>
                         <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                            <SheetTrigger asChild>
-                                <Button onClick={openAddSheet} variant="secondary">
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Add Rule
-                                </Button>
-                            </SheetTrigger>
                             <SheetContent className="w-[600px] overflow-y-auto sm:max-w-[600px]">
                                 <SheetHeader>
                                     <SheetTitle>{editingRule ? 'Edit Rule' : 'Add New Rule'}</SheetTitle>
@@ -139,159 +156,166 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                                 </SheetHeader>
 
                                 <div className="mt-6 space-y-6 px-5">
-                                    {/* Condition */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="condition" className="text-base font-medium">
-                                            Condition
-                                        </Label>
-                                        <Input
-                                            id="condition"
-                                            placeholder="e.g., user message contains 'pricing'"
-                                            value={currentRule.condition}
-                                            onChange={(e) => updateCurrentRule('condition', e.target.value)}
-                                            className="h-11"
-                                        />
-                                        <p className="text-xs text-muted-foreground">Define when this rule should trigger</p>
-                                    </div>
+                                    <Form {...form}>
+                                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                                            {/* Condition */}
+                                            <FormField
+                                                control={form.control}
+                                                name="condition"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel>Condition</FormLabel>
+                                                        <FormControl>
+                                                            <Input placeholder="e.g., user message contains 'pricing'" {...field} />
+                                                        </FormControl>
+                                                        <FormDescription>Define when this rule should trigger</FormDescription>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
 
-                                    {/* Response Type */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="response-type" className="text-base font-medium">
-                                            Response Type
-                                        </Label>
-                                        <Select value={currentRule.responseType} onValueChange={(value: ResponseType) => updateResponseType(value)}>
-                                            <SelectTrigger id="response-type" className="h-11">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="message">
-                                                    <div className="flex items-center gap-2">
-                                                        <MessageSquare className="h-4 w-4" />
-                                                        Plain Message
-                                                    </div>
-                                                </SelectItem>
-                                                <SelectItem value="api">
-                                                    <div className="flex items-center gap-2">
-                                                        <Zap className="h-4 w-4" />
-                                                        API Call
-                                                    </div>
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
+                                            {/* Response Type */}
+                                            <FormField
+                                                control={form.control}
+                                                name="responseType"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormLabel>Response Type</FormLabel>
+                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                            <FormControl>
+                                                                <SelectTrigger>
+                                                                    <SelectValue placeholder="Select response type" />
+                                                                </SelectTrigger>
+                                                            </FormControl>
+                                                            <SelectContent>
+                                                                <SelectItem value="message">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <MessageSquare className="h-4 w-4" />
+                                                                        Plain Message
+                                                                    </div>
+                                                                </SelectItem>
+                                                                <SelectItem value="api">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <Zap className="h-4 w-4" />
+                                                                        API Call
+                                                                    </div>
+                                                                </SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
 
-                                    {/* Response Content */}
-                                    {currentRule.responseType === 'message' && (
-                                        <Card className="border-border bg-muted/20">
-                                            <CardContent className="space-y-2 pt-6">
-                                                <div className="mb-3 flex items-center gap-2">
-                                                    <MessageSquare className="h-4 w-4 text-primary" />
-                                                    <Label htmlFor="message" className="text-base font-medium">
-                                                        Message Content
-                                                    </Label>
-                                                </div>
-                                                <Textarea
-                                                    id="message"
-                                                    placeholder="Enter the response message that will be sent to the user..."
-                                                    value={currentRule.message || ''}
-                                                    onChange={(e) => updateCurrentRule('message', e.target.value)}
-                                                    rows={5}
-                                                    className="resize-none"
+                                            {/* Message Field */}
+                                            {responseType === 'message' && (
+                                                <FormField
+                                                    control={form.control}
+                                                    name="message"
+                                                    render={({ field }) => (
+                                                        <FormItem>
+                                                            <FormLabel>Message Content</FormLabel>
+                                                            <FormControl>
+                                                                <Textarea rows={5} placeholder="Enter the response message..." {...field} />
+                                                            </FormControl>
+                                                            <FormMessage />
+                                                        </FormItem>
+                                                    )}
                                                 />
-                                            </CardContent>
-                                        </Card>
-                                    )}
+                                            )}
 
-                                    {currentRule.responseType === 'api' && (
-                                        <Card className="border-border bg-muted/20">
-                                            <CardContent className="space-y-4 pt-6">
-                                                <div className="mb-2 flex items-center gap-2">
-                                                    <Zap className="h-4 w-4 text-primary" />
-                                                    <h3 className="text-base font-medium">API Configuration</h3>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="api-url">API Endpoint URL</Label>
-                                                    <Input
-                                                        id="api-url"
-                                                        placeholder="https://api.example.com/endpoint"
-                                                        value={currentRule.apiUrl || ''}
-                                                        onChange={(e) => updateCurrentRule('apiUrl', e.target.value)}
-                                                        className="h-11 font-mono text-sm"
+                                            {/* API Config */}
+                                            {responseType === 'api' && (
+                                                <>
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="apiUrl"
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel>API Endpoint URL</FormLabel>
+                                                                <FormControl>
+                                                                    <Input placeholder="https://api.example.com/endpoint" {...field} />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
                                                     />
-                                                </div>
 
-                                                {/* API Keys Section */}
-                                                <div className="space-y-3 pt-2">
-                                                    <div className="flex items-center justify-between">
-                                                        <Label className="text-sm font-medium">API Keys & Headers</Label>
-                                                        <Button variant="outline" size="sm" onClick={addApiKey}>
-                                                            <Plus className="mr-1 h-3 w-3" />
+                                                    {/* API Keys */}
+                                                    <div className="space-y-3">
+                                                        {fields.map((fieldItem, index) => (
+                                                            <Card key={fieldItem.id} className="border-border bg-background">
+                                                                <CardContent className="space-y-3 p-4">
+                                                                    <FormField
+                                                                        control={form.control}
+                                                                        name={`apiKeys.${index}.name`}
+                                                                        render={({ field }) => (
+                                                                            <FormItem>
+                                                                                <FormLabel>Header Name</FormLabel>
+                                                                                <FormControl>
+                                                                                    <Input placeholder="Authorization" {...field} />
+                                                                                </FormControl>
+                                                                                <FormMessage />
+                                                                            </FormItem>
+                                                                        )}
+                                                                    />
+                                                                    <FormField
+                                                                        control={form.control}
+                                                                        name={`apiKeys.${index}.value`}
+                                                                        render={({ field }) => (
+                                                                            <FormItem>
+                                                                                <FormLabel>Value</FormLabel>
+                                                                                <FormControl>
+                                                                                    <Input
+                                                                                        type="password"
+                                                                                        placeholder="Enter key value..."
+                                                                                        {...field}
+                                                                                    />
+                                                                                </FormControl>
+                                                                                <FormMessage />
+                                                                            </FormItem>
+                                                                        )}
+                                                                    />
+                                                                    <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
+                                                                        <X className="h-4 w-4" />
+                                                                    </Button>
+                                                                </CardContent>
+                                                            </Card>
+                                                        ))}
+
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                append({
+                                                                    id: Date.now().toString(),
+                                                                    name: '',
+                                                                    value: '',
+                                                                })
+                                                            }
+                                                        >
+                                                            <Plus className="mr-1 h-4 w-4" />
                                                             Add Key
                                                         </Button>
                                                     </div>
+                                                </>
+                                            )}
 
-                                                    {currentRule.apiKeys && currentRule.apiKeys.length > 0 ? (
-                                                        <div className="space-y-3">
-                                                            {currentRule.apiKeys.map((apiKey) => (
-                                                                <Card key={apiKey.id} className="border-border bg-background">
-                                                                    <CardContent className="p-4">
-                                                                        <div className="space-y-3">
-                                                                            <div className="flex items-center justify-between">
-                                                                                <Label className="text-xs text-muted-foreground">Header Name</Label>
-                                                                                {currentRule.apiKeys && currentRule.apiKeys.length > 1 && (
-                                                                                    <Button
-                                                                                        variant="ghost"
-                                                                                        size="sm"
-                                                                                        onClick={() => removeApiKey(apiKey.id)}
-                                                                                        className="h-6 w-6 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                                                    >
-                                                                                        <X className="h-3 w-3" />
-                                                                                    </Button>
-                                                                                )}
-                                                                            </div>
-                                                                            <Input
-                                                                                placeholder="e.g., Authorization, X-API-Key"
-                                                                                value={apiKey.name}
-                                                                                onChange={(e) => updateApiKey(apiKey.id, 'name', e.target.value)}
-                                                                                className="h-9 font-mono text-sm"
-                                                                            />
-                                                                            <div>
-                                                                                <Label className="text-xs text-muted-foreground">Value</Label>
-                                                                                <Input
-                                                                                    type="password"
-                                                                                    placeholder="Enter key value..."
-                                                                                    value={apiKey.value}
-                                                                                    onChange={(e) => updateApiKey(apiKey.id, 'value', e.target.value)}
-                                                                                    className="mt-1.5 h-9 font-mono text-sm"
-                                                                                />
-                                                                            </div>
-                                                                        </div>
-                                                                    </CardContent>
-                                                                </Card>
-                                                            ))}
-                                                        </div>
-                                                    ) : (
-                                                        <div className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">
-                                                            No API keys added yet. Click "Add Key" to add authentication headers.
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    )}
-
-                                    <div className="flex justify-end gap-3 pt-4 fixed bottom-3 right-4">
-                                        <Button variant="outline" onClick={() => setIsSheetOpen(false)}>
-                                            Cancel
-                                        </Button>
-                                        <Button onClick={saveRule}>{editingRule ? 'Update Rule' : 'Add Rule'}</Button>
-                                    </div>
+                                            <div className="fixed right-4 bottom-3 flex justify-end gap-3 pt-4">
+                                                <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)}>
+                                                    Cancel
+                                                </Button>
+                                                <Button type="submit">{editingRule ? 'Update Rule' : 'Add Rule'}</Button>
+                                            </div>
+                                        </form>
+                                    </Form>
                                 </div>
                             </SheetContent>
                         </Sheet>
                     </div>
                 </CardHeader>
+
                 <CardContent className="p-0">
                     {rules.length > 0 ? (
                         <Table>
