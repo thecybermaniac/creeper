@@ -11,7 +11,7 @@ import { Form } from '../ui/form';
 const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
     description: z.string().optional(),
-    scrapeUrls: z.string().min(2).max(100).nonempty(),
+    scrapeUrls: z.string().min(2).max(1000).nonempty(),
 });
 
 const ScrapeForm = ({

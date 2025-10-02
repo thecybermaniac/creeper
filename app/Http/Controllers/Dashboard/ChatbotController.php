@@ -7,10 +7,10 @@ use App\Models\Chatbot;
 use App\Models\KnowledgeBase;
 use App\Services\EmbeddingService;
 use App\Services\FileUploadService;
+use App\Services\ScraperService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use PhpOffice\PhpWord\IOFactory as WordIOFactory;
 use Smalot\PdfParser\Parser as PdfParser;
@@ -115,7 +115,7 @@ class ChatbotController extends Controller
                             'source' => $url,
                             'type' => 'upload',
                             'description' => $validated['description'],
-                            'embedding' => '[' . implode(',', $chunkData['embedding']) . ']',
+                            'embedding' => '['.implode(',', $chunkData['embedding']).']',
                         ]);
                     }
                 }
@@ -191,25 +191,41 @@ class ChatbotController extends Controller
             ->with('success', 'Knowledge base data stored successfully!');
     }
 
-    public function scrapeUrls(Request $request, $slug)
+    public function scrapeUrls(Request $request, $slug, ScraperService $scraper)
     {
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'string|nullable|max:500',
-            'scrapeUrls' => 'required|string|max:255',
+            'scrapeUrls' => 'required|string|max:1000',
         ]);
 
-        KnowledgeBase::create([
-            'user_id' => Auth::id(),
-            'chatbot_id' => $chatbot->id,
-            'title' => $validated['title'],
-            'content' => '', // Content extraction can be handled later
-            'source' => $validated['scrapeUrls'],
-            'type' => 'scrape',
-            'description' => $validated['description'],
-        ]);
+        $content = $scraper->scrape($validated['scrapeUrls']);
+
+        // Remove markdown images
+        $content = preg_replace('/!\[.*?\]\(.*?\)/', '', $content);
+
+        // Optionally remove excessive whitespace
+        $content = trim(preg_replace('/\s+/', ' ', $content));
+
+        if ($content) {
+            // ✅ Generate chunked embeddings
+            $chunks = EmbeddingService::generateChunks($content);
+
+            foreach ($chunks as $index => $chunkData) {
+                KnowledgeBase::create([
+                    'user_id' => Auth::id(),
+                    'chatbot_id' => $chatbot->id,
+                    'title' => $validated['title']." - part {$index}",
+                    'content' => $chunkData['content'],
+                    'source' => $validated['scrapeUrls'],
+                    'type' => 'scrape',
+                    'description' => $validated['description'],
+                    'embedding' => '['.implode(',', $chunkData['embedding']).']',
+                ]);
+            }
+        }
 
         // Update chatbot's last_trained_at timestamp
         $chatbot->update([
