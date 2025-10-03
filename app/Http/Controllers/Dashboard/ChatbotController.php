@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
+use League\Csv\Reader;
+use PhpMyAdmin\SqlParser\Parser;
 use PhpOffice\PhpWord\IOFactory as WordIOFactory;
 use Smalot\PdfParser\Parser as PdfParser;
 
@@ -134,7 +136,6 @@ class ChatbotController extends Controller
     {
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
 
-        // ✅ Validate request
         $validated = $request->validate([
             'title' => 'required|string|min:2|max:100',
             'description' => 'string|nullable|max:500',
@@ -143,28 +144,68 @@ class ChatbotController extends Controller
             'credentials' => 'nullable|array',
             'credentials.*.key' => 'required_with:credentials|string',
             'credentials.*.value' => 'required_with:credentials|string',
-            'documents.*' => 'nullable|file|max:20480', // 20MB max per file
+            'documents.*' => 'nullable|file|max:20480',
         ]);
 
         if ($validated['type'] !== 'api') {
-            // ✅ Handle file uploads
             if ($request->hasFile('documents')) {
                 $docUrls = FileUploadService::uploadMultiple(
                     $request->file('documents'),
                     'chatbot-docs'
                 );
 
-                foreach ($docUrls as $url) {
-                    KnowledgeBase::create([
-                        'user_id' => Auth::id(),
-                        'chatbot_id' => $chatbot->id,
-                        'title' => $validated['title'].' - '.pathinfo($url, PATHINFO_FILENAME),
-                        'content' => '', // TODO: Add extraction/parsing later
-                        'source' => $url,
-                        'metadata' => null,
-                        'type' => 'database',
-                        'description' => $validated['description'],
-                    ]);
+                foreach ($request->file('documents') as $fileIndex => $file) {
+                    $extension = $file->getClientOriginalExtension();
+                    $content = '';
+
+                    switch ($extension) {
+                        case 'csv':
+                            // ✅ Using League\Csv
+                            $csv = Reader::createFromPath($file->getRealPath(), 'r');
+                            $csv->setHeaderOffset(0);
+                            $records = iterator_to_array($csv->getRecords());
+                            $content = json_encode($records, JSON_PRETTY_PRINT);
+                            break;
+
+                        case 'json':
+                            $jsonData = json_decode(file_get_contents($file->getRealPath()), true);
+                            $content = json_encode($jsonData, JSON_PRETTY_PRINT);
+                            break;
+
+                        case 'sql':
+                            $sqlText = file_get_contents($file->getRealPath());
+                            try {
+                                $parser = new Parser($sqlText);
+                                $statements = [];
+                                foreach ($parser->statements as $statement) {
+                                    $statements[] = $statement->build();
+                                }
+                                $content = implode("\n", $statements);
+                            } catch (\Exception $e) {
+                                // fallback: just store raw SQL
+                                $content = $sqlText;
+                            }
+                            break;
+                    }
+
+                    if ($content) {
+                        // ✅ Generate chunked embeddings
+                        $chunks = EmbeddingService::generateChunks($content);
+
+                        foreach ($chunks as $chunkIndex => $chunkData) {
+                            KnowledgeBase::create([
+                                'user_id' => Auth::id(),
+                                'chatbot_id' => $chatbot->id,
+                                'title' => $validated['title'].' - '.pathinfo($docUrls[$fileIndex], PATHINFO_FILENAME)." (part {$chunkIndex})",
+                                'content' => $chunkData['content'],
+                                'source' => $docUrls[$fileIndex],
+                                'metadata' => null,
+                                'type' => 'database',
+                                'description' => $validated['description'],
+                                'embedding' => '['.implode(',', $chunkData['embedding']).']',
+                            ]);
+                        }
+                    }
                 }
             }
         } else {
@@ -178,7 +219,7 @@ class ChatbotController extends Controller
                 'user_id' => Auth::id(),
                 'chatbot_id' => $chatbot->id,
                 'title' => $validated['title'],
-                'content' => '', // maybe you’ll fetch data from API later
+                'content' => '',
                 'source' => $validated['apiUrl'],
                 'metadata' => json_encode($metadata),
                 'type' => 'database',

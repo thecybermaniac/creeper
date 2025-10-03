@@ -13,7 +13,7 @@ import { Label } from '../ui/label';
 // ✅ Extend schema to include API URL + credentials
 const formSchema = z.object({
     title: z.string().min(2).max(100).nonempty(),
-    description: z.string().min(2).max(100).nonempty(),
+    description: z.string().optional(),
     type: z.enum(['sql', 'json', 'csv', 'api']).nullable(),
     apiUrl: z.string().url().optional().or(z.literal('')), // only required if type = api
     credentials: z
@@ -59,7 +59,6 @@ const ImportForm = ({
 
     function onSubmit(values: z.infer<typeof formSchema>) {
         setIsLoading(true);
-        console.log('Type:');
 
         const formData = new FormData();
         const type = (values.type ?? 'sql').toLowerCase();
