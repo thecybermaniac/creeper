@@ -147,6 +147,7 @@ class ChatbotController extends Controller
             'documents.*' => 'nullable|file|max:20480',
         ]);
 
+        // 🟢 File upload logic (unchanged)
         if ($validated['type'] !== 'api') {
             if ($request->hasFile('documents')) {
                 $docUrls = FileUploadService::uploadMultiple(
@@ -160,7 +161,6 @@ class ChatbotController extends Controller
 
                     switch ($extension) {
                         case 'csv':
-                            // ✅ Using League\Csv
                             $csv = Reader::createFromPath($file->getRealPath(), 'r');
                             $csv->setHeaderOffset(0);
                             $records = iterator_to_array($csv->getRecords());
@@ -182,14 +182,12 @@ class ChatbotController extends Controller
                                 }
                                 $content = implode("\n", $statements);
                             } catch (\Exception $e) {
-                                // fallback: just store raw SQL
-                                $content = $sqlText;
+                                $content = $sqlText; // fallback
                             }
                             break;
                     }
 
                     if ($content) {
-                        // ✅ Generate chunked embeddings
                         $chunks = EmbeddingService::generateChunks($content);
 
                         foreach ($chunks as $chunkIndex => $chunkData) {
@@ -208,23 +206,64 @@ class ChatbotController extends Controller
                     }
                 }
             }
-        } else {
-            // ✅ Handle API source
-            $metadata = [
-                'api_url' => $validated['apiUrl'],
-                'credentials' => $validated['credentials'] ?? [],
-            ];
 
-            KnowledgeBase::create([
-                'user_id' => Auth::id(),
-                'chatbot_id' => $chatbot->id,
-                'title' => $validated['title'],
-                'content' => '',
-                'source' => $validated['apiUrl'],
-                'metadata' => json_encode($metadata),
-                'type' => 'database',
-                'description' => $validated['description'],
-            ]);
+            // 🟣 Handle API source
+        } else {
+            try {
+                // Build credentials as headers
+                $headers = [];
+                if (! empty($validated['credentials'])) {
+                    foreach ($validated['credentials'] as $cred) {
+                        $headers[$cred['key']] = $cred['value'];
+                    }
+                }
+
+                // Send GET request
+                $response = Http::withHeaders($headers)->get($validated['apiUrl']);
+                $status = $response->status();
+
+                if (! $response->successful()) {
+                    return back()->withErrors(['apiUrl' => "API request failed with status {$status}."]);
+                }
+
+                $rawBody = $response->body();
+                $decoded = json_decode($rawBody, true);
+
+                // Auto-detect type of API response
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    // JSON or array response
+                    $content = json_encode($decoded, JSON_PRETTY_PRINT);
+                } elseif (is_array($decoded)) {
+                    $content = json_encode($decoded, JSON_PRETTY_PRINT);
+                } else {
+                    // Plain text or HTML
+                    $content = strip_tags($rawBody);
+                }
+
+                // Generate embeddings
+                $chunks = EmbeddingService::generateChunks($content);
+
+                foreach ($chunks as $chunkIndex => $chunkData) {
+                    KnowledgeBase::create([
+                        'user_id' => Auth::id(),
+                        'chatbot_id' => $chatbot->id,
+                        'title' => $validated['title']." (API part {$chunkIndex})",
+                        'content' => $chunkData['content'],
+                        'source' => $validated['apiUrl'],
+                        'metadata' => json_encode([
+                            'status' => $status,
+                            'headers' => $response->headers(),
+                            'fetched_at' => now()->toDateTimeString(),
+                        ]),
+                        'type' => 'api',
+                        'description' => $validated['description'],
+                        'embedding' => '['.implode(',', $chunkData['embedding']).']',
+                    ]);
+                }
+
+            } catch (\Exception $e) {
+                return back()->withErrors(['apiUrl' => 'API request error: '.$e->getMessage()]);
+            }
         }
 
         return redirect()

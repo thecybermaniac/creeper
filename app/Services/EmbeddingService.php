@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 
 class EmbeddingService
 {
-    protected static string $modelUrl = 'https://router.huggingface.co/hf-inference/models/sentence-transformers/all-MiniLM-L6-v2/pipeline/feature-extraction';
+    protected static string $modelUrl = 'https://router.huggingface.co/hf-inference/models/sentence-transformers/all-mpnet-base-v2/pipeline/feature-extraction';
 
     /**
      * Split text into smaller chunks.

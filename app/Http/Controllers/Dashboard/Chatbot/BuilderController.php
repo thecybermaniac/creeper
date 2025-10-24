@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Dashboard\Chatbot;
 use App\Http\Controllers\Controller;
 use App\Models\BuiltFlow;
 use App\Models\Chatbot;
+use App\Models\Flow;
 use App\Services\EmbeddingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
@@ -25,63 +25,76 @@ class BuilderController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, $slug)
     {
-        $validated = $request->validate([
-            'condition' => 'required|string',
-            'responseType' => 'required|in:message,api',
-            'message' => 'nullable|string',
-            'apiUrl' => 'nullable|url',
-            'apiKeys' => 'nullable|array',
-            'apiKeys.*.name' => 'required_with:apiKeys|string',
-            'apiKeys.*.value' => 'required_with:apiKeys|string',
+        $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
+
+        $data = $request->validate([
+            'chatbot_id' => 'required|uuid|exists:chatbots,id',
+            'name' => 'required|string',
+            'description' => 'nullable|string',
+            'rules' => 'array',
+            'rules.*.condition' => 'required|string',
+            'rules.*.response_type' => 'required|string|in:message,api',
+            'rules.*.message' => 'nullable|string',
+            'rules.*.api_url' => 'nullable|string',
         ]);
 
-        $apiKeys = [];
-        if ($validated['responseType'] === 'api' && ! empty($validated['apiKeys'])) {
-            foreach ($validated['apiKeys'] as $key) {
-                // Call Supabase Vault API to store the secret
-                $secretResponse = Http::withHeaders([
-                    'apikey' => env('SUPABASE_SERVICE_ROLE_KEY'),
-                    'Authorization' => 'Bearer '.env('SUPABASE_SERVICE_ROLE_KEY'),
-                    'Content-Type' => 'application/json',
-                ])->post(env('SUPABASE_URL').'/rest/v1/rpc/insert_vault_secret', [
-                    'p_name' => $key['name'],
-                    'p_value' => $key['value'],
-                ]);
+        $flow = Flow::create([
+            'chatbot_id' => $chatbot->id,
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+        ]);
 
-                if ($secretResponse->failed()) {
-                    return response()->json([
-                        'error' => 'Failed to store API key in Vault',
-                        'details' => $secretResponse->json(),
-                    ], 500);
-                }
+        foreach ($data['rules'] as $ruleData) {
 
-                $secretData = $secretResponse->json();
-                $apiKeys[] = [
-                    'name' => $key['name'],
-                    'vault_secret_id' => is_string($secretData) ? $secretData : null,
-                ];
-            }
+            // ✅ FIX: Normalize condition BEFORE generating embedding
+            $normalizedCondition = $this->normalizeForEmbedding($ruleData['condition']);
+            $embedding = EmbeddingService::generate($normalizedCondition);
+
+            $flow->rules()->create([
+                'condition' => $ruleData['condition'],
+                'response_type' => $ruleData['response_type'],
+                'message' => $ruleData['message'] ?? null,
+                'function_id' => $ruleData['api_url'] ?? null,
+                'embeddings' => '['.implode(',', $embedding).']',
+            ]);
         }
 
-        $embedding = EmbeddingService::generate($validated['condition']);
-
-        Log::info('Generated Embedding', ['embedding' => $embedding]);
+        // Log::info('Generated Embedding', [
+        //     'original_condition' => $validated['condition'],
+        //     'normalized_condition' => $normalizedCondition,
+        //     'embedding' => $embedding,
+        // ]);
 
         // Insert into rules table
-        $ruleId = DB::table('chatbot_rules')->insertGetId([
-            'condition' => $validated['condition'],
-            'response_type' => $validated['responseType'],
-            'message' => $validated['message'] ?? null,
-            'api_url' => $validated['apiUrl'] ?? null,
-            'api_keys' => json_encode($apiKeys),
-            'embedding' => '['.implode(',', $embedding).']',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // $ruleId = DB::table('chatbot_rules')->insertGetId([
+        //     'user_id' => Auth::id(),
+        //     'chatbot_id' => $chatbot->id,
+        //     'condition' => $validated['condition'],
+        //     'response_type' => $validated['responseType'],
+        //     'message' => $validated['message'] ?? null,
+        //     'api_url' => $validated['apiUrl'] ?? null,
+        //     'api_keys' => json_encode($apiKeys),
+        //     'embedding' => '['.implode(',', $embedding).']',
+        //     'created_at' => now(),
+        //     'updated_at' => now(),
+        // ]);
 
         return redirect()->back()->with('success', 'Rule added successfully');
+    }
+
+    // ✅ ADD this method to your controller (same as in GroqController)
+    public function normalizeForEmbedding(string $text): string
+    {
+        $text = trim(mb_strtolower($text));
+
+        // Remove common prefixes and make it more conversational
+        $text = preg_replace('/^(user says|user asks|user)\s*/i', '', $text);
+        $text = preg_replace('/[^\w\s]/', '', $text); // Remove punctuation
+        $text = preg_replace('/\s+/', ' ', $text); // Normalize spaces
+
+        return $text;
     }
 
     // public function store(Request $request, $slug)
