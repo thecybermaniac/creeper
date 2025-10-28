@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class GroqController extends Controller
 {
@@ -14,10 +15,19 @@ class GroqController extends Controller
     {
         try {
             $prompt = trim($request->input('prompt', ''));
-            
-            Log::info("=== CHAT REQUEST ===", [
+
+            // CRITICAL FIX: Use session_id from request or generate new one
+            $sessionId = $request->input('session_id');
+            if (! $sessionId) {
+                $sessionId = (string) Str::uuid();
+                Log::warning('NO SESSION ID PROVIDED - Generating new one', ['new_session_id' => $sessionId]);
+            }
+
+            Log::info('=== CHAT REQUEST ===', [
                 'chatbot' => $chatbotSlug,
-                'prompt' => $prompt
+                'prompt' => $prompt,
+                'session_id' => $sessionId,
+                'has_session_id' => ! empty($request->input('session_id')),
             ]);
 
             if (empty($prompt)) {
@@ -26,41 +36,58 @@ class GroqController extends Controller
 
             // ✅ Validate chatbot
             $chatbot = DB::table('chatbots')->where('slug', $chatbotSlug)->first();
-            if (!$chatbot) {
+            if (! $chatbot) {
                 return response()->json(['error' => 'Chatbot not found'], 404);
             }
 
             $chatbotId = $chatbot->id;
 
             // ==========================================================
-            // 🎯 AI-POWERED INTENT CLASSIFICATION
+            // 🎯 CHECK FOR ACTIVE FLOW SESSION (THIS SHOULD ALWAYS BE FIRST!)
             // ==========================================================
-            $matchedRule = $this->classifyIntentWithAI($prompt, $chatbotId);
-            
-            if ($matchedRule) {
-                Log::info("AI INTENT CLASSIFICATION MATCH", [
-                    'rule_id' => $matchedRule->id,
-                    'condition' => $matchedRule->condition,
-                    'response' => $matchedRule->message
+            $activeFlow = $this->getActiveFlowSession($sessionId, $chatbotId);
+
+            if ($activeFlow) {
+                Log::info('ACTIVE FLOW FOUND - Processing within flow', [
+                    'flow_id' => $activeFlow->flow_id,
+                    'current_rule_id' => $activeFlow->current_rule_id,
+                    'session_id' => $sessionId,
                 ]);
-                
-                return response()->json([
-                    'response' => $matchedRule->message ?? 'No message provided.',
-                    'source' => 'rule',
-                    'rule_id' => $matchedRule->id,
-                    'method' => 'ai-intent-classification'
-                ]);
+
+                return $this->handleActiveFlow($prompt, $sessionId, $activeFlow, $chatbotId);
             }
 
-            Log::info("NO INTENT MATCH - Falling back to knowledge base");
+            Log::info('NO ACTIVE FLOW FOUND', [
+                'session_id' => $sessionId,
+                'chatbot_id' => $chatbotId,
+            ]);
+
+            // ==========================================================
+            // 🎯 CHECK FOR NEW FLOW TRIGGER (ONLY IF NO ACTIVE FLOW)
+            // ==========================================================
+            Log::info('Checking for new flow triggers');
+            $matchedFlow = $this->findMatchingFlow($prompt, $chatbotId);
+
+            if ($matchedFlow) {
+                Log::info('FLOW TRIGGERED', [
+                    'flow_id' => $matchedFlow->id,
+                    'flow_name' => $matchedFlow->name,
+                    'session_id' => $sessionId,
+                ]);
+
+                return $this->startNewFlow($prompt, $sessionId, $matchedFlow, $chatbotId);
+            }
+
+            Log::info('NO FLOW TRIGGERED - Falling back to knowledge base');
 
             // ==========================================================
             // 📚 KNOWLEDGE BASE FALLBACK
             // ==========================================================
-            return $this->handleKnowledgeBaseFallback($prompt, $chatbotId);
-            
+            return $this->handleKnowledgeBaseFallback($prompt, $chatbotId, $sessionId);
+
         } catch (\Exception $e) {
             Log::error('GroqController error: '.$e->getMessage());
+
             return response()->json([
                 'error' => 'Internal server error',
                 'message' => $e->getMessage(),
@@ -69,97 +96,465 @@ class GroqController extends Controller
     }
 
     /**
-     * 🎯 AI-POWERED INTENT CLASSIFICATION
-     * Uses Groq AI to classify user intent and match to rules
+     * 🎯 GET ACTIVE FLOW SESSION
      */
-    private function classifyIntentWithAI(string $prompt, int $chatbotId)
+    private function getActiveFlowSession(string $sessionId, int $chatbotId)
     {
-        try {
-            // Get all active rules for this chatbot
-            $rules = DB::table('chatbot_rules')
-                ->where('chatbot_id', $chatbotId)
-                ->get();
+        Log::info('Looking for active flow session', [
+            'session_id' => $sessionId,
+            'chatbot_id' => $chatbotId,
+        ]);
 
-            if ($rules->isEmpty()) {
-                Log::info("No active rules found for chatbot");
-                return null;
+        $session = DB::table('flow_sessions')
+            ->where('session_id', $sessionId)
+            ->where('chatbot_id', $chatbotId)
+            ->whereRaw('is_active = true')
+            ->first();
+
+        Log::info('Flow session query result', [
+            'found' => $session ? 'YES' : 'NO',
+            'session_id' => $sessionId,
+        ]);
+
+        return $session;
+    }
+
+    /**
+     * 🎯 HANDLE ACTIVE FLOW - NEVER FALLS BACK TO KNOWLEDGE BASE!
+     */
+    private function handleActiveFlow(string $prompt, string $sessionId, $activeFlow, int $chatbotId)
+    {
+        Log::info('Processing active flow', [
+            'flow_id' => $activeFlow->flow_id,
+            'current_rule_id' => $activeFlow->current_rule_id,
+        ]);
+
+        // Get current rule
+        $currentRule = DB::table('rules')
+            ->where('id', $activeFlow->current_rule_id)
+            ->first();
+
+        if (! $currentRule) {
+            Log::error('Current rule not found in active flow', [
+                'current_rule_id' => $activeFlow->current_rule_id,
+            ]);
+            $this->endFlowSession($sessionId);
+
+            return response()->json(['error' => 'Flow configuration error'], 500);
+        }
+
+        // Get all rules for this flow
+        $flowRules = DB::table('rules')
+            ->where('flow_id', $activeFlow->flow_id)
+            ->orderBy('id')
+            ->get();
+
+        // Store conversation history
+        $this->storeConversationHistory($sessionId, $prompt, $currentRule->message, 'flow');
+
+        // Check if user wants to exit flow
+        if ($this->shouldExitFlow($prompt)) {
+            $this->endFlowSession($sessionId);
+
+            return response()->json([
+                'response' => 'Flow ended. How can I help you with something else?',
+                'session_id' => $sessionId,
+                'flow_ended' => true,
+                'source' => 'system',
+            ]);
+        }
+
+        // Use AI to match against current rule with full context
+        $ruleMatch = $this->checkFlowRuleWithAI($prompt, $currentRule, $flowRules, $activeFlow);
+
+        Log::info('Flow rule match result', [
+            'matched' => $ruleMatch['matched'],
+            'confidence' => $ruleMatch['confidence'],
+            'current_rule_condition' => $currentRule->condition,
+        ]);
+
+        if ($ruleMatch['matched']) {
+            // Find next rule in sequence
+            $nextRule = $this->getNextRule($flowRules, $currentRule->id);
+
+            if ($nextRule) {
+                // Update session to next rule
+                DB::table('flow_sessions')
+                    ->where('session_id', $sessionId)
+                    ->update([
+                        'current_rule_id' => $nextRule->id,
+                        'updated_at' => now(),
+                    ]);
+
+                Log::info('Moving to next rule in flow', [
+                    'current_rule_id' => $currentRule->id,
+                    'next_rule_id' => $nextRule->id,
+                ]);
+
+                return response()->json([
+                    'response' => $nextRule->message,
+                    'session_id' => $sessionId,
+                    'flow_active' => true,
+                    'current_rule_id' => $nextRule->id,
+                    'total_rules' => count($flowRules),
+                    'source' => 'flow',
+                ]);
+            } else {
+                // End of flow - no more rules
+                Log::info('Flow completed - no more rules', [
+                    'flow_id' => $activeFlow->flow_id,
+                ]);
+                $this->endFlowSession($sessionId);
+
+                return response()->json([
+                    'response' => $currentRule->message."\n\n[Flow completed]",
+                    'session_id' => $sessionId,
+                    'flow_ended' => true,
+                    'source' => 'flow',
+                ]);
             }
-
-            // Prepare rules for the AI classifier
-            $rulesDescription = $this->prepareRulesForClassification($rules);
-
-            // Call Groq AI for intent classification
-            $classification = $this->callIntentClassification($prompt, $rulesDescription, $rules);
-
-            if ($classification && $classification['confidence'] >= 0.7) {
-                return $classification['rule'];
-            }
-
-            Log::info("AI classification confidence too low", [
-                'confidence' => $classification['confidence'] ?? 0,
-                'threshold' => 0.7
+        } else {
+            // Current rule doesn't match - GUIDE USER BACK TO FLOW, NEVER FALL BACK!
+            Log::info('Rule mismatch in active flow - guiding user back', [
+                'current_rule_condition' => $currentRule->condition,
+                'user_prompt' => $prompt,
             ]);
 
-            return null;
-
-        } catch (\Exception $e) {
-            Log::error('AI intent classification error: '.$e->getMessage());
-            return null;
+            return $this->handleRuleMismatch($prompt, $sessionId, $currentRule, $activeFlow, $flowRules);
         }
     }
 
     /**
-     * 📝 Prepare rules for AI classification
+     * 🎯 CHECK FLOW RULE WITH AI (CONTEXT-AWARE)
      */
-    private function prepareRulesForClassification($rules): string
+    private function checkFlowRuleWithAI(string $prompt, $currentRule, $flowRules, $activeFlow)
     {
-        $descriptions = [];
-        
-        foreach ($rules as $rule) {
-            $descriptions[] = "Rule ID {$rule->id}: {$rule->condition}";
-        }
+        try {
+            $apiKey = env('GROQ_API_KEY');
+            if (! $apiKey) {
+                Log::error('GROQ_API_KEY not configured');
 
-        return implode("\n", $descriptions);
-    }
+                return ['matched' => false, 'confidence' => 0];
+            }
 
-    /**
-     * 🤖 Call Groq AI for intent classification
-     */
-    private function callIntentClassification(string $prompt, string $rulesDescription, $rules)
-    {
-        $apiKey = env('GROQ_API_KEY');
-        if (!$apiKey) {
-            Log::error('GROQ_API_KEY not configured');
-            return null;
-        }
+            // Get only the most recent conversation
+            $conversationHistory = $this->getConversationHistory($activeFlow->session_id, 2);
 
-        $systemPrompt = <<<PROMPT
-You are an intent classification system. Your task is to analyze the user's message and match it to the most appropriate rule based on the rule's condition.
+            $systemPrompt = <<<PROMPT
+Analyze if the user's message matches this specific requirement: "{$currentRule->condition}"
 
-Available Rules:
-{$rulesDescription}
+User's message: "{$prompt}"
+
+Conversation context:
+{$conversationHistory}
 
 Instructions:
-1. Analyze the user's message and compare it to each rule's condition
-2. Select the rule that best matches the user's intent
-3. Return ONLY a JSON object with:
-   - rule_id: the ID of the matching rule (or null if no match)
-   - confidence: a number between 0 and 1 indicating how confident you are
-   - reason: brief explanation of why this rule was chosen
+- ONLY check if the user's current message matches the requirement above
+- Ignore previous conversation unless it directly relates to the current requirement
+- Return ONLY JSON: {"matched": true/false, "confidence": 0-1, "reason": "brief explanation"}
 
-Example response:
-{"rule_id": 1, "confidence": 0.9, "reason": "User is clearly asking about pricing"}
-
-If no rule matches well, return:
-{"rule_id": null, "confidence": 0, "reason": "No clear match found"}
-
-Important: Return ONLY JSON, no other text.
+Return ONLY JSON, no other text.
 PROMPT;
 
-        Log::info("CALLING INTENT CLASSIFICATION", [
-            'prompt' => $prompt,
-            'rules_count' => count($rules)
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$apiKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
+                'model' => 'llama-3.3-70b-versatile',
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $prompt],
+                ],
+                'max_tokens' => 200,
+                'temperature' => 0.1,
+                'response_format' => ['type' => 'json_object'],
+            ]);
+
+            if ($response->failed()) {
+                Log::error('Flow rule matching API failed');
+
+                return ['matched' => false, 'confidence' => 0];
+            }
+
+            $responseData = $response->json();
+            $content = $responseData['choices'][0]['message']['content'] ?? '{}';
+            $result = json_decode($content, true);
+
+            return [
+                'matched' => $result['matched'] ?? false,
+                'confidence' => $result['confidence'] ?? 0,
+                'reason' => $result['reason'] ?? '',
+            ];
+
+        } catch (\Exception $e) {
+            Log::error('Flow rule matching error: '.$e->getMessage());
+
+            return ['matched' => false, 'confidence' => 0];
+        }
+    }
+
+    /**
+     * 🎯 PREPARE FLOW RULES WITH RESPONSES
+     */
+    private function prepareFlowRulesWithResponses($flowRules, $currentRuleId): string
+    {
+        $context = '';
+        $rulesArray = $flowRules->values()->all();
+        $currentIndex = null;
+
+        // Find current rule index
+        foreach ($rulesArray as $index => $rule) {
+            if ($rule->id == $currentRuleId) {
+                $currentIndex = $index;
+                break;
+            }
+        }
+
+        foreach ($rulesArray as $index => $rule) {
+            if ($index === $currentIndex) {
+                $status = '🟢 CURRENT';
+            } elseif ($currentIndex !== null && $index < $currentIndex) {
+                $status = '✅ COMPLETED';
+            } else {
+                $status = '⚪ UPCOMING';
+            }
+
+            $context .= $status.' - Rule '.($index + 1)."\n";
+            $context .= '   Condition: "'.$rule->condition."\"\n";
+            $context .= '   Bot Response: "'.$rule->message."\"\n";
+
+            if ($index < count($rulesArray) - 1) {
+                $context .= "\n";
+            }
+        }
+
+        return $context;
+    }
+
+    /**
+     * 🎯 GET NEXT RULE IN SEQUENCE
+     */
+    private function getNextRule($rules, $currentRuleId)
+    {
+        $rulesArray = $rules->values()->all();
+
+        for ($i = 0; $i < count($rulesArray); $i++) {
+            if ($rulesArray[$i]->id == $currentRuleId) {
+                return $rulesArray[$i + 1] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 🎯 FIND MATCHING FLOW FOR PROMPT
+     */
+    private function findMatchingFlow(string $prompt, int $chatbotId)
+    {
+        $flows = DB::table('flows')
+            ->where('chatbot_id', $chatbotId)
+            ->get();
+
+        foreach ($flows as $flow) {
+            // Only check first rule of each flow for triggering
+            $firstRule = DB::table('rules')
+                ->where('flow_id', $flow->id)
+                ->orderBy('id')
+                ->first();
+
+            if ($firstRule) {
+                $match = $this->checkSingleRuleMatch($prompt, $firstRule);
+                if ($match['matched'] && $match['confidence'] >= 0.7) {
+                    return $flow;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 🎯 START NEW FLOW
+     */
+    private function startNewFlow(string $prompt, string $sessionId, $flow, int $chatbotId)
+    {
+        // Get first rule of the flow (lowest ID)
+        $firstRule = DB::table('rules')
+            ->where('flow_id', $flow->id)
+            ->orderBy('id')
+            ->first();
+
+        if (! $firstRule) {
+            Log::error('No rules found for flow', ['flow_id' => $flow->id]);
+
+            return $this->handleKnowledgeBaseFallback($prompt, $chatbotId, $sessionId);
+        }
+
+        Log::info('Creating new flow session', [
+            'session_id' => $sessionId,
+            'flow_id' => $flow->id,
+            'first_rule_id' => $firstRule->id,
         ]);
+
+        // Create flow session using raw SQL for boolean
+        try {
+            DB::insert('
+                INSERT INTO flow_sessions (session_id, chatbot_id, flow_id, current_rule_id, is_active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, true, ?, ?)
+            ', [
+                $sessionId,
+                $chatbotId,
+                $flow->id,
+                $firstRule->id,
+                now(),
+                now(),
+            ]);
+
+            Log::info('Flow session created successfully', ['session_id' => $sessionId]);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to create flow session: '.$e->getMessage());
+
+            return $this->handleKnowledgeBaseFallback($prompt, $chatbotId, $sessionId);
+        }
+
+        // Store conversation history
+        $this->storeConversationHistory($sessionId, $prompt, $firstRule->message, 'flow');
+
+        return response()->json([
+            'response' => $firstRule->message,
+            'session_id' => $sessionId,
+            'flow_active' => true,
+            'flow_id' => $flow->id,
+            'current_rule_id' => $firstRule->id,
+            'source' => 'flow',
+        ]);
+    }
+
+    /**
+     * 🎯 CHECK SINGLE RULE MATCH USING AI (for flow triggering)
+     */
+    private function checkSingleRuleMatch(string $prompt, $rule)
+    {
+        try {
+            $apiKey = env('GROQ_API_KEY');
+            if (! $apiKey) {
+                Log::error('GROQ_API_KEY not configured');
+
+                return ['matched' => false, 'confidence' => 0];
+            }
+
+            $systemPrompt = <<<PROMPT
+You are a rule matching system. Determine if the user's message matches the given rule condition.
+
+Rule Condition: "{$rule->condition}"
+
+Instructions:
+1. Analyze if the user's message intent matches the rule condition
+2. Consider context and variations in phrasing
+3. Return ONLY a JSON object with:
+   - matched: boolean (true/false)
+   - confidence: number between 0 and 1
+   - reason: brief explanation
+
+Example response:
+{"matched": true, "confidence": 0.9, "reason": "User is asking about the specific topic mentioned in the condition"}
+
+Return ONLY JSON, no other text.
+PROMPT;
+
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$apiKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
+                'model' => 'llama-3.3-70b-versatile',
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $prompt],
+                ],
+                'max_tokens' => 500,
+                'temperature' => 0.1,
+                'response_format' => ['type' => 'json_object'],
+            ]);
+
+            if ($response->failed()) {
+                Log::error('Rule matching API failed', [
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+
+                return ['matched' => false, 'confidence' => 0];
+            }
+
+            $responseData = $response->json();
+            $content = $responseData['choices'][0]['message']['content'] ?? '{}';
+            $result = json_decode($content, true);
+
+            Log::info('RULE MATCH RESULT', [
+                'rule_id' => $rule->id,
+                'condition' => $rule->condition,
+                'matched' => $result['matched'] ?? false,
+                'confidence' => $result['confidence'] ?? 0,
+            ]);
+
+            return [
+                'matched' => $result['matched'] ?? false,
+                'confidence' => $result['confidence'] ?? 0,
+                'reason' => $result['reason'] ?? '',
+            ];
+
+        } catch (\Exception $e) {
+            Log::error('Rule matching error: '.$e->getMessage());
+
+            return ['matched' => false, 'confidence' => 0];
+        }
+    }
+
+    /**
+     * 🎯 HANDLE RULE MISMATCH IN ACTIVE FLOW
+     */
+    private function handleRuleMismatch(string $prompt, string $sessionId, $currentRule, $activeFlow, $flowRules)
+    {
+        $flow = DB::table('flows')->where('id', $activeFlow->flow_id)->first();
+
+        $apiKey = env('GROQ_API_KEY');
+        if (! $apiKey) {
+            return response()->json([
+                'response' => "I'm currently guiding you through: ".($flow->name ?? 'this process').". Please provide appropriate input for this step, or say 'exit' to end this flow.",
+                'session_id' => $sessionId,
+                'flow_active' => true,
+                'source' => 'flow_guidance',
+            ]);
+        }
+
+        // Get only the most recent conversation for context
+        $conversationHistory = $this->getConversationHistory($sessionId, 2);
+
+        $systemPrompt = <<<PROMPT
+You are assisting a user who is in the middle of a guided process.
+
+IMPORTANT CONTEXT:
+- The user just said: "{$prompt}"
+- But the system was expecting: "{$currentRule->condition}"
+- The user is at step that requires: {$currentRule->condition}
+
+Your task is SIMPLE:
+1. Briefly acknowledge their input
+2. Clearly state what is needed RIGHT NOW
+3. Keep it very short and direct
+4. Offer an exit option
+
+DO NOT:
+- Reference previous steps unless absolutely necessary
+- Make assumptions about what they've already provided
+- Write long explanations
+
+Example response if user provides name/email when not expected:
+"Thanks for the information! Right now I need you to [current requirement]. Or say 'exit' to stop."
+
+Return ONLY your response message, no JSON or other formatting.
+PROMPT;
 
         $response = Http::withHeaders([
             'Authorization' => 'Bearer '.$apiKey,
@@ -167,69 +562,117 @@ PROMPT;
         ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
             'model' => 'llama-3.3-70b-versatile',
             'messages' => [
-                [
-                    'role' => 'system',
-                    'content' => $systemPrompt,
-                ],
-                [
-                    'role' => 'user',
-                    'content' => $prompt,
-                ],
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $prompt],
             ],
-            'max_tokens' => 500,
-            'temperature' => 0.1, // Low temperature for consistent JSON
-            'response_format' => ['type' => 'json_object'],
+            'max_tokens' => 150, // Shorter response
+            'temperature' => 0.3, // Lower temperature for more consistent responses
         ]);
 
         if ($response->failed()) {
-            Log::error('Intent classification API failed', [
-                'status' => $response->status(),
-                'response' => $response->body(),
+            return response()->json([
+                'response' => "I need you to: {$currentRule->condition}. Please provide this information, or say 'exit' to end this process.",
+                'session_id' => $sessionId,
+                'flow_active' => true,
+                'source' => 'flow_guidance',
             ]);
-            return null;
         }
 
         $responseData = $response->json();
-        $content = $responseData['choices'][0]['message']['content'] ?? '';
+        $aiMessage = $responseData['choices'][0]['message']['content'] ?? "Please provide: {$currentRule->condition}. Or say 'exit' to end this process.";
 
-        Log::info("INTENT CLASSIFICATION RAW RESPONSE", ['content' => $content]);
-
-        // Parse JSON response
-        $classification = json_decode($content, true);
-        
-        if (!is_array($classification) || !isset($classification['rule_id'])) {
-            Log::error('Invalid classification response format', ['response' => $content]);
-            return null;
-        }
-
-        // Find the matched rule
-        if ($classification['rule_id'] !== null) {
-            $matchedRule = $rules->firstWhere('id', $classification['rule_id']);
-            if ($matchedRule) {
-                return [
-                    'rule' => $matchedRule,
-                    'confidence' => floatval($classification['confidence']),
-                    'reason' => $classification['reason'] ?? ''
-                ];
-            }
-        }
-
-        return [
-            'rule' => null,
-            'confidence' => floatval($classification['confidence']),
-            'reason' => $classification['reason'] ?? ''
-        ];
+        return response()->json([
+            'response' => $aiMessage,
+            'session_id' => $sessionId,
+            'flow_active' => true,
+            'source' => 'flow_guidance',
+        ]);
     }
 
     /**
-     * 📚 KNOWLEDGE BASE FALLBACK
+     * 🎯 CHECK IF USER WANTS TO EXIT FLOW
      */
-    private function handleKnowledgeBaseFallback(string $prompt, int $chatbotId)
+    private function shouldExitFlow(string $prompt): bool
     {
+        $exitKeywords = ['exit', 'stop', 'end', 'cancel', 'quit', 'leave flow', 'stop flow'];
+        $promptLower = strtolower($prompt);
+
+        foreach ($exitKeywords as $keyword) {
+            if (str_contains($promptLower, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 🎯 END FLOW SESSION
+     */
+    private function endFlowSession(string $sessionId)
+    {
+        // Use raw SQL for PostgreSQL boolean
+        DB::update('
+            UPDATE flow_sessions 
+            SET is_active = false, ended_at = ?, updated_at = ?
+            WHERE session_id = ?
+        ', [now(), now(), $sessionId]);
+
+        Log::info('Flow session ended', ['session_id' => $sessionId]);
+    }
+
+    /**
+     * 💾 STORE CONVERSATION HISTORY
+     */
+    private function storeConversationHistory(string $sessionId, string $userMessage, string $botResponse, string $source)
+    {
+        DB::table('conversation_histories')->insert([
+            'session_id' => $sessionId,
+            'user_message' => $userMessage,
+            'bot_response' => $botResponse,
+            'source' => $source,
+            'created_at' => now(),
+        ]);
+
+        Log::info('Conversation history stored', [
+            'session_id' => $sessionId,
+            'source' => $source,
+        ]);
+    }
+
+    /**
+     * 📜 GET CONVERSATION HISTORY
+     */
+    private function getConversationHistory(string $sessionId, int $limit = 5): string
+    {
+        $history = DB::table('conversation_histories')
+            ->where('session_id', $sessionId)
+            ->orderBy('created_at', 'desc')
+            ->limit($limit)
+            ->get()
+            ->reverse();
+
+        $formattedHistory = '';
+        foreach ($history as $entry) {
+            $formattedHistory .= 'User: '.$entry->user_message."\n";
+            $formattedHistory .= 'Assistant: '.$entry->bot_response."\n\n";
+        }
+
+        return $formattedHistory;
+    }
+
+    /**
+     * 📚 KNOWLEDGE BASE FALLBACK WITH MEMORY
+     */
+    private function handleKnowledgeBaseFallback(string $prompt, int $chatbotId, string $sessionId)
+    {
+        // Get conversation history for context
+        $conversationHistory = $this->getConversationHistory($sessionId, 5);
+
         // Generate embedding for knowledge base search
         $queryEmbedding = EmbeddingService::generate($this->normalizeText($prompt));
-        
-        if (!$queryEmbedding) {
+
+        if (! $queryEmbedding) {
             return response()->json(['error' => 'Failed to generate query embedding'], 500);
         }
 
@@ -246,11 +689,18 @@ PROMPT;
         $results = collect($results);
         $context = $results->pluck('content')->implode("\n\n");
 
-        // Call Groq API for final response
+        // Call Groq API with conversation history
         $apiKey = env('GROQ_API_KEY');
-        if (!$apiKey) {
+        if (! $apiKey) {
             Log::error('GROQ_API_KEY not configured');
+
             return response()->json(['error' => 'API configuration error'], 500);
+        }
+
+        $systemPrompt = "You are a helpful assistant. Use the following knowledge base context when answering questions:\n\n".$context;
+
+        if (! empty($conversationHistory)) {
+            $systemPrompt .= "\n\nPrevious conversation context:\n".$conversationHistory;
         }
 
         $response = Http::withHeaders([
@@ -259,14 +709,8 @@ PROMPT;
         ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
             'model' => 'llama-3.3-70b-versatile',
             'messages' => [
-                [
-                    'role' => 'system',
-                    'content' => "You are a helpful assistant. Use the following knowledge base context when answering questions:\n\n$context",
-                ],
-                [
-                    'role' => 'user',
-                    'content' => $prompt,
-                ],
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $prompt],
             ],
             'max_tokens' => 1024,
             'temperature' => 0.7,
@@ -277,15 +721,20 @@ PROMPT;
                 'status' => $response->status(),
                 'response' => $response->body(),
             ]);
+
             return response()->json(['error' => 'Groq API request failed'], $response->status());
         }
 
         $responseData = $response->json();
         $aiMessage = $responseData['choices'][0]['message']['content'] ?? 'No content returned.';
 
+        // Store conversation history
+        $this->storeConversationHistory($sessionId, $prompt, $aiMessage, 'knowledge-base');
+
         return response()->json([
             'response' => $aiMessage,
             'source' => 'knowledge-base',
+            'session_id' => $sessionId,
         ]);
     }
 
@@ -294,7 +743,6 @@ PROMPT;
      */
     private function normalizeText(string $text): string
     {
-        $text = trim($text);
-        return $text; // Keep original for AI classification
+        return trim($text);
     }
 }

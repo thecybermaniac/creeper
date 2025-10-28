@@ -30,7 +30,6 @@ class BuilderController extends Controller
         $chatbot = Chatbot::where('slug', $slug)->firstOrFail();
 
         $data = $request->validate([
-            'chatbot_id' => 'required|uuid|exists:chatbots,id',
             'name' => 'required|string',
             'description' => 'nullable|string',
             'rules' => 'array',

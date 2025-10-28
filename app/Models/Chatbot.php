@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Chatbot extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'user_id',
         'name',
@@ -23,8 +25,8 @@ class Chatbot extends Model
         'api_keys',
     ];
 
-    public function flow(): HasOne
+    public function flow()
     {
-        return $this->hasOne(BuiltFlow::class, 'chatbot_id', 'id');
+        return $this->hasMany(Flow::class, 'chatbot_id');
     }
 }
