@@ -227,20 +227,19 @@ class GroqController extends Controller
     /**
      * 🎯 CHECK FLOW RULE WITH AI (CONTEXT-AWARE)
      */
-    private function checkFlowRuleWithAI(string $prompt, $currentRule, $flowRules, $activeFlow)
-    {
-        try {
-            $apiKey = env('GROQ_API_KEY');
-            if (! $apiKey) {
-                Log::error('GROQ_API_KEY not configured');
+private function checkFlowRuleWithAI(string $prompt, $currentRule, $flowRules, $activeFlow)
+{
+    try {
+        $apiKey = env('GROQ_API_KEY');
+        if (!$apiKey) {
+            Log::error('GROQ_API_KEY not configured');
+            return ['matched' => false, 'confidence' => 0];
+        }
 
-                return ['matched' => false, 'confidence' => 0];
-            }
+        // Get only the most recent conversation
+        $conversationHistory = $this->getConversationHistory($activeFlow->session_id, 2);
 
-            // Get only the most recent conversation
-            $conversationHistory = $this->getConversationHistory($activeFlow->session_id, 2);
-
-            $systemPrompt = <<<PROMPT
+        $systemPrompt = <<<PROMPT
 Analyze if the user's message matches this specific requirement: "{$currentRule->condition}"
 
 User's message: "{$prompt}"
@@ -256,42 +255,40 @@ Instructions:
 Return ONLY JSON, no other text.
 PROMPT;
 
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer '.$apiKey,
-                'Content-Type' => 'application/json',
-            ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
-                'model' => 'llama-3.3-70b-versatile',
-                'messages' => [
-                    ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user', 'content' => $prompt],
-                ],
-                'max_tokens' => 200,
-                'temperature' => 0.1,
-                'response_format' => ['type' => 'json_object'],
-            ]);
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer '.$apiKey,
+            'Content-Type' => 'application/json',
+        ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
+            'model' => 'llama-3.3-70b-versatile',
+            'messages' => [
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $prompt],
+            ],
+            'max_tokens' => 200,
+            'temperature' => 0.1,
+            'response_format' => ['type' => 'json_object'],
+        ]);
 
-            if ($response->failed()) {
-                Log::error('Flow rule matching API failed');
-
-                return ['matched' => false, 'confidence' => 0];
-            }
-
-            $responseData = $response->json();
-            $content = $responseData['choices'][0]['message']['content'] ?? '{}';
-            $result = json_decode($content, true);
-
-            return [
-                'matched' => $result['matched'] ?? false,
-                'confidence' => $result['confidence'] ?? 0,
-                'reason' => $result['reason'] ?? '',
-            ];
-
-        } catch (\Exception $e) {
-            Log::error('Flow rule matching error: '.$e->getMessage());
-
+        if ($response->failed()) {
+            Log::error('Flow rule matching API failed');
             return ['matched' => false, 'confidence' => 0];
         }
+
+        $responseData = $response->json();
+        $content = $responseData['choices'][0]['message']['content'] ?? '{}';
+        $result = json_decode($content, true);
+
+        return [
+            'matched' => $result['matched'] ?? false,
+            'confidence' => $result['confidence'] ?? 0,
+            'reason' => $result['reason'] ?? ''
+        ];
+
+    } catch (\Exception $e) {
+        Log::error('Flow rule matching error: '.$e->getMessage());
+        return ['matched' => false, 'confidence' => 0];
     }
+}
 
     /**
      * 🎯 PREPARE FLOW RULES WITH RESPONSES
