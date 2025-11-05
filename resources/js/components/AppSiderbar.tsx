@@ -1,19 +1,20 @@
 import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, Bot, Brush, ChevronRight, Database, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
+import { BarChart3, Bot, Brush, ChartBar, ChevronRight, Database, LayoutDashboard, MessageSquare, Puzzle, Settings, Zap } from 'lucide-react';
 
 export const AppSiderbar = () => {
     const location = usePage();
     const bot = location.url.split('/')[3];
 
     const chatbotMenuItems = [
-        { title: 'Overview', href: `/dashboard/chatbots/${bot}`, icon: BarChart3 },
+        { title: 'Overview', href: `/dashboard/chatbots/${bot}`, icon: LayoutDashboard },
         { title: 'Builder', href: `/dashboard/chatbots/${bot}/builder`, icon: Bot },
         { title: 'Training', href: `/dashboard/chatbots/${bot}/training`, icon: Database },
+        { title: 'Functions', href: `/dashboard/chatbots/${bot}/functions`, icon: Zap },
         { title: 'Customization', href: `/dashboard/chatbots/${bot}/customization`, icon: Brush },
         { title: 'Integrations', href: `/dashboard/chatbots/${bot}/integrations`, icon: Puzzle },
         { title: 'Conversations', href: `/dashboard/chatbots/${bot}/conversations`, icon: MessageSquare },
-        { title: 'Analytics', href: `/dashboard/chatbots/${bot}/analytics`, icon: Zap },
+        { title: 'Analytics', href: `/dashboard/chatbots/${bot}/analytics`, icon: ChartBar },
         { title: 'Settings', href: `/dashboard/chatbots/${bot}/settings${window.location.search}`, icon: Settings },
     ];
 

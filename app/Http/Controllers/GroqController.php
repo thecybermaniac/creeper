@@ -172,7 +172,7 @@ class GroqController extends Controller
         }
 
         // ✅ TRY MATCHING CURRENT RULE ONLY
-        $ruleMatch = $this->checkFlowRuleWithAI($prompt, $currentRule, $flowRules, $activeFlow);
+        $ruleMatch = $this->checkFlowRuleWithAI($prompt, $nextRule, $flowRules, $activeFlow);
 
         if ($ruleMatch['matched']) {
 

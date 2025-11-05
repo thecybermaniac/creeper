@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Dashboard\Chatbot\BuilderController;
 use App\Http\Controllers\Dashboard\Chatbot\CustomizationController;
+use App\Http\Controllers\Dashboard\Chatbot\FunctionsController;
 use App\Http\Controllers\Dashboard\Chatbot\IntegrationsController;
 use App\Http\Controllers\Dashboard\Chatbot\SettingsController;
 use App\Http\Controllers\Dashboard\ChatbotController;
@@ -34,6 +35,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
                         Route::post('/scrape-urls', [ChatbotController::class, 'scrapeUrls'])->name('chatbots.scrape-urls');
                         Route::delete('/delete-training', [ChatbotController::class, 'deleteKnowledgeBase'])->name('chatbots.deleteTraining');
                         Route::post('/retrain', [ChatbotController::class, 'retrainBot'])->name('chatbots.retrain');
+                    });
+
+                    Route::prefix('/functions')->name('chatbots.functions.')->group(function () {
+                        Route::get('/', [FunctionsController::class, 'index'])->name('index');
+                        Route::get('/create', [FunctionsController::class, 'editorView'])->name('editor');
+                        Route::post('/create', [FunctionsController::class, 'store'])->name('store');
+                        Route::put('/edit/{function}', [FunctionsController::class, 'update'])->name('update');
                     });
 
                     Route::prefix('/builder')->group(function () {
