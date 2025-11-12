@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ChatbotModel } from '@/types';
 import { router } from '@inertiajs/react';
 import { FileCode, Play, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface EdgeFunction {
     id: string;
@@ -17,6 +18,37 @@ interface EdgeFunction {
 }
 
 export default function Functions({ chatbot, functions }: { chatbot: ChatbotModel; functions: EdgeFunction[] }) {
+    const handleDeploy = async (functionId: string | number) => {
+        const normalizedId = Number(functionId);
+        const selectedFunction = functions.find((f) => Number(f.id) === normalizedId);
+
+        if (!selectedFunction) {
+            toast.error('Please save the function before deploying.');
+            return;
+        }
+
+        toast.loading('Deploying function…');
+
+        router.post(
+            route('dashboard.chatbots.functions.deploy', {
+                chatbot: chatbot.slug,
+                function: selectedFunction.id,
+            }),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.dismiss();
+                    toast.success('Function deployed successfully!');
+                },
+                onError: () => {
+                    toast.dismiss();
+                    toast.error('Deployment failed');
+                },
+            },
+        );
+    };
+
     return (
         <ChatbotLayout botName={chatbot.name} botStatus={chatbot.status}>
             <div className="p-8">
@@ -68,7 +100,9 @@ export default function Functions({ chatbot, functions }: { chatbot: ChatbotMode
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">{func.description || '-'}</TableCell>
                                             <TableCell>
-                                                <Badge variant={func.status === 'active' ? 'default' : 'destructive'}>{func.status}</Badge>
+                                                <Badge variant={func.deployment_status === 'active' ? 'default' : 'destructive'}>
+                                                    {func.deployment_status}
+                                                </Badge>
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">{func.lastDeployed || 'Never'}</TableCell>
                                             <TableCell className="text-right">
@@ -87,7 +121,7 @@ export default function Functions({ chatbot, functions }: { chatbot: ChatbotMode
                                                     >
                                                         Edit
                                                     </Button>
-                                                    <Button variant="outline" size="sm" onClick={() => {}}>
+                                                    <Button variant="outline" size="sm" onClick={() => handleDeploy(func.id)}>
                                                         <Play className="mr-1 h-4 w-4" />
                                                         Deploy
                                                     </Button>

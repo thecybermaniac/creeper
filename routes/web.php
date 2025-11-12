@@ -42,6 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                         Route::get('/create', [FunctionsController::class, 'editorView'])->name('editor');
                         Route::post('/create', [FunctionsController::class, 'store'])->name('store');
                         Route::put('/edit/{function}', [FunctionsController::class, 'update'])->name('update');
+                        Route::post('/deploy/{function}', [FunctionsController::class, 'deploy'])->name('deploy');
                     });
 
                     Route::prefix('/builder')->group(function () {
