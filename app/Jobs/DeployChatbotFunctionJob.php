@@ -3,11 +3,14 @@
 namespace App\Jobs;
 
 use App\Models\ChatbotFunction;
+use App\Services\FileUploadService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
@@ -24,64 +27,86 @@ class DeployChatbotFunctionJob implements ShouldQueue
 
     public function handle(): void
     {
-        $this->function->update([
-            'deployment_status' => 'deploying',
-            'deployment_logs' => null,
-        ]);
+        $this->function->update(['deployment_status' => 'deploying', 'deployment_logs' => null ]);
 
         $slug = Str::slug($this->function->name);
-        $srcDir = base_path("functions/src");
-        $distDir = base_path("functions/dist");
-        $srcPath = "{$srcDir}/{$slug}.ts";
-        $distPath = "{$distDir}/{$slug}.js";
+        $filename = "{$slug}.js";
+        $tmpDir = sys_get_temp_dir();
+        $srcPath = "{$tmpDir}/{$slug}.ts";
+        $distPath = "{$tmpDir}/{$slug}.js";
 
-        // Ensure source & dist directories exist
-        if (!is_dir($srcDir)) {
-            mkdir($srcDir, 0755, true);
-        }
-        if (!is_dir($distDir)) {
-            mkdir($distDir, 0755, true);
-        }
-
-        // Get user code
         $code = trim($this->function->code ?? '');
         if ($code === '') {
             $this->function->update([
                 'deployment_status' => 'failed',
                 'deployment_logs' => 'Function code empty',
             ]);
+
             return;
         }
 
-        // ✅ Write raw TS source without modifying user code
+        // Convert default export if present
+        if (strpos($code, 'export default async function handler') !== false) {
+            $code = str_replace(
+                'export default async function handler',
+                'export const handler = async (req: any) =>',
+                $code
+            );
+            $code = preg_replace('/}\s*$/', '};', $code);
+        }
+
+        // Write TS source locally
         file_put_contents($srcPath, $code);
 
-        // Compile using esbuild
-        $cmd = "npx esbuild " . escapeshellarg($srcPath)
-             . " --bundle --platform=node --target=node16 --outfile=" . escapeshellarg($distPath);
+        // Compile with esbuild
+        $cmd = 'npx esbuild '.escapeshellarg($srcPath).
+               ' --bundle --platform=node --target=node16 --outfile='.escapeshellarg($distPath).
+               ' --format=cjs';
 
-        $process = Process::fromShellCommandline($cmd, base_path());
+        $process = Process::fromShellCommandline($cmd);
         $process->setTimeout(30);
 
         try {
             $process->mustRun(function ($type, $buffer) {
                 $current = $this->function->fresh()->deployment_logs ?? '';
-                $this->function->update([
-                    'deployment_logs' => $current . $buffer
-                ]);
+                $this->function->update(['deployment_logs' => $current.$buffer]);
             });
         } catch (\Throwable $e) {
             $this->function->update([
                 'deployment_status' => 'failed',
-                'deployment_logs' => 'esbuild failed: ' . $e->getMessage(),
+                'deployment_logs' => 'esbuild failed: '.$e->getMessage(),
             ]);
             throw $e;
         }
 
-        // ✅ Deployment success
+        if ($this->function->deployment_url) {
+            // Extract object path relative to bucket
+            $baseUrl = env('SUPABASE_URL').'/storage/v1/object/public/creeper/';
+            $objectPath = str_replace($baseUrl, '', $this->function->deployment_url);
+
+            $deleteFiled = FileUploadService::delete($objectPath);
+            if (! $deleteFiled) {
+                Log::warning("Failed to delete previous function file at {$this->function->deployment_url}");
+            }
+        }
+
+        // Upload the new JS file
+        $uploadedUrl = FileUploadService::uploadFile(new UploadedFile($distPath, $filename), "chatbot-functions");
+
+        if (! $uploadedUrl) {
+            $this->function->update([
+                'deployment_status' => 'failed',
+                'deployment_logs' => ($this->function->deployment_log ?? '')."\nUpload failed",
+            ]);
+
+            return;
+        }
+
+        // Save the new file URL
         $this->function->update([
             'deployment_status' => 'deployed',
-            'deployment_logs' => ($this->function->deployment_logs ?? '') . "\nCompiled successfully",
+            'deployment_logs' => ($this->function->deployment_logs ?? '')."\nCompiled and uploaded successfully",
+            'deployment_url' => $uploadedUrl,
         ]);
     }
 }
