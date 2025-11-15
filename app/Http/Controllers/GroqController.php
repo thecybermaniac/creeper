@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\Exception\ProcessFailedException;
+use Symfony\Component\Process\Process;
 
 class GroqController extends Controller
 {
@@ -159,12 +161,15 @@ class GroqController extends Controller
         $nextRule = $this->getNextRule($flowRules, $currentRule->id);
 
         // If there's NO next rule, treat current rule as final
-        if (!$nextRule) {
-            $this->storeConversationHistory($sessionId, $prompt, $currentRule->message, 'flow');
+        if (! $nextRule) {
+            $botResponse = $this->executeAction($currentRule->action, $sessionId);
+            $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
             $this->endFlowSession($sessionId);
 
             return response()->json([
-                'response' => $currentRule->message."\n\n[Flow completed]",
+                'response' => $botResponse['message']."\n\n[Flow completed]",
+                'function_id' => $botResponse['function_id'] ?? null,
+                'function_argument' => $botResponse['function_argument'] ?? null,
                 'session_id' => $sessionId,
                 'flow_ended' => true,
                 'source' => 'flow',
@@ -181,11 +186,14 @@ class GroqController extends Controller
 
             if (! $nextNextRule) {
                 // ✅ NEXT RULE IS LAST → Respond with nextRule AND END FLOW immediately
-                $this->storeConversationHistory($sessionId, $prompt, $nextRule->message, 'flow');
+                $botResponse = $this->executeAction($nextRule->action, $sessionId);
+                $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
                 $this->endFlowSession($sessionId);
 
                 return response()->json([
-                    'response' => $nextRule->message."\n\n[Flow completed]",
+                    'response' => $botResponse['message']."\n\n[Flow completed]",
+                    'function_id' => $botResponse['function_id'] ?? null,
+                    'function_argument' => $botResponse['function_argument'] ?? null,
                     'session_id' => $sessionId,
                     'flow_ended' => true,
                     'current_rule_id' => $nextRule->id,
@@ -193,15 +201,19 @@ class GroqController extends Controller
                 ]);
             }
 
+            $botResponse = $this->executeAction($nextRule->action, $sessionId);
+
             // Otherwise normal flow progression
             DB::table('flow_sessions')
                 ->where('session_id', $sessionId)
                 ->update(['current_rule_id' => $nextRule->id]);
 
-            $this->storeConversationHistory($sessionId, $prompt, $nextRule->message, 'flow');
+            $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
 
             return response()->json([
-                'response' => $nextRule->message,
+                'response' => $botResponse['message'],
+                'function_id' => $botResponse['function_id'] ?? null,
+                'function_argument' => $botResponse['function_argument'] ?? null,
                 'session_id' => $sessionId,
                 'flow_active' => true,
                 'current_rule_id' => $nextRule->id,
@@ -211,6 +223,85 @@ class GroqController extends Controller
         }
 
         return $this->handleRuleMismatch($prompt, $sessionId, $currentRule, $activeFlow, $flowRules);
+    }
+
+    /**
+     * 🎯 EXECUTE ACTION WITH AI (CONTEXT-AWARE)
+     */
+    private function executeAction(string $action, $sessionId)
+    {
+        try {
+            $apiKey = env('GROQ_API_KEY');
+            if (! $apiKey) {
+                Log::error('GROQ_API_KEY not configured');
+
+                return "I'm sorry, I'm unable to process your request at the moment.";
+            }
+
+            $conversationHistory = $this->getConversationHistory($sessionId, 5);
+
+            $systemPrompt = <<<PROMPT
+You are a helpful assistant. Respond to the user's request based on the following action:
+Action: "{$action}"
+Instructions:
+- Provide a clear and concise response based on the action.
+- Keep the response relevant to the user's needs. E.g if the action is to ask for email, respond with a message asking for the email politely.
+- Avoid unnecessary details or explanations.
+- In the action, look for a pattern like this: {function:{"id":7,"name":"Test Function"}} and if found, extract the "id" value and include it in your response as needed.
+- Some actions may require you to pass an argument to a function. To determine the appropriate argument:
+  - Review the recent conversation history for relevant information, {$conversationHistory}.
+  - Extract key details that align with the action's purpose.
+  - Format the argument as a simple string.
+Example:
+- If the action is "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}" and the conversation history includes user message of "I love the service but it could be improved in some areas.", then set function_id to 12 and function_argument to "I love the service but it could be improved in some areas."
+- If no relevant information is found in the conversation history, set the function_argument to null.
+- Return ONLY JSON: {"message": "your response message here", "function_id": function_id or null, "function_argument": argument or null}
+Another argument example:
+- If the action is "Commend the user for complying and tell him/her that the account has been created and then call the {function:{"id":7,"name":"Test Function"}}." and the conversation history includes user message of a name e.g "Harrison Ehiogu" or an email e.g "harry@gmail.com", then set function_id to 7 and function_argument to the name or email found in the conversation history.
+- If no name or email is found in the conversation history, set the function_argument to null
+Example action: "Ask the user for their email address."
+Example response:
+{"message": "Could you please provide your email address?", "function_id": null}
+Example action with function: "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}"
+Example response:
+{"message": "We value your feedback! Please share your thoughts.", "function_id": 12, "function_argument": "user feedback"}
+Return ONLY JSON, no other text.
+PROMPT;
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$apiKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', [
+                'model' => 'llama-3.3-70b-versatile',
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $action],
+                ],
+                'max_tokens' => 200,
+                'temperature' => 0.1,
+                'response_format' => ['type' => 'json_object'],
+            ]);
+
+            if ($response->failed()) {
+                Log::error('Action execution API failed');
+
+                return ['message' => "I'm sorry, I'm unable to process your request at the moment.", 'function_id' => null];
+            }
+
+            $responseData = $response->json();
+
+            $content = $responseData['choices'][0]['message']['content'] ?? '{}';
+            $result = json_decode($content, true);
+
+            return [
+                'message' => $result['message'] ?? "I'm sorry, I'm unable to process your request at the moment.",
+                'function_id' => $result['function_id'] ?? null,
+                'function_argument' => $result['function_argument'] ?? null,
+            ];
+        } catch (\Exception $e) {
+            Log::error('Action execution error: '.$e->getMessage());
+
+            return ['message' => "I'm sorry, I'm unable to process your request at the moment.", 'function_id' => null, 'function_argument' => null];
+        }
     }
 
     /**
@@ -280,44 +371,6 @@ PROMPT;
 
             return ['matched' => false, 'confidence' => 0];
         }
-    }
-
-    /**
-     * 🎯 PREPARE FLOW RULES WITH RESPONSES
-     */
-    private function prepareFlowRulesWithResponses($flowRules, $currentRuleId): string
-    {
-        $context = '';
-        $rulesArray = $flowRules->values()->all();
-        $currentIndex = null;
-
-        // Find current rule index
-        foreach ($rulesArray as $index => $rule) {
-            if ($rule->id == $currentRuleId) {
-                $currentIndex = $index;
-                break;
-            }
-        }
-
-        foreach ($rulesArray as $index => $rule) {
-            if ($index === $currentIndex) {
-                $status = '🟢 CURRENT';
-            } elseif ($currentIndex !== null && $index < $currentIndex) {
-                $status = '✅ COMPLETED';
-            } else {
-                $status = '⚪ UPCOMING';
-            }
-
-            $context .= $status.' - Rule '.($index + 1)."\n";
-            $context .= '   Condition: "'.$rule->condition."\"\n";
-            $context .= '   Bot Response: "'.$rule->message."\"\n";
-
-            if ($index < count($rulesArray) - 1) {
-                $context .= "\n";
-            }
-        }
-
-        return $context;
     }
 
     /**
@@ -409,10 +462,13 @@ PROMPT;
         }
 
         // Store conversation history
-        $this->storeConversationHistory($sessionId, $prompt, $firstRule->message, 'flow');
+        $botResponse = $this->executeAction($firstRule->action, $sessionId);
+        $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
 
         return response()->json([
-            'response' => $firstRule->message,
+            'response' => $botResponse['message'],
+            'function_id' => $botResponse['function_id'] ?? null,
+            'function_argument' => $botResponse['function_argument'] ?? null,
             'session_id' => $sessionId,
             'flow_active' => true,
             'flow_id' => $flow->id,
@@ -733,5 +789,52 @@ PROMPT;
     private function normalizeText(string $text): string
     {
         return trim($text);
+    }
+
+    public function run(int $functionId, $payload)
+    {
+        // Get the path to your runner.js file
+        $runnerPath = base_path('functions/runner.js');
+
+        // Create the process
+        $process = new Process([
+            'node',
+            $runnerPath,
+            (string) $functionId,
+        ]);
+
+        // Set the input (JSON payload to stdin)
+        $process->setInput(json_encode($payload));
+
+        // Set timeout (optional, in seconds)
+        $process->setTimeout(60);
+
+        // Run the process
+        try {
+            $process->mustRun();
+
+            // Get the output from the process
+            $output = $process->getOutput();
+
+            // Parse the JSON response
+            $result = json_decode($output, true);
+
+            // Check if there was an error in the Node.js process
+            if (isset($result['error'])) {
+                return response()->json([
+                    'error' => 'Function execution failed',
+                    'details' => $result,
+                ], 500);
+            }
+
+            return response()->json($result);
+
+        } catch (ProcessFailedException $exception) {
+            return response()->json([
+                'error' => 'Process failed to execute',
+                'message' => $exception->getMessage(),
+                'output' => $process->getErrorOutput(),
+            ], 500);
+        }
     }
 }
