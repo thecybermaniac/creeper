@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Dashboard\Chatbot\FunctionsController;
 use App\Http\Controllers\Dashboard\ChatbotsController;
 use App\Http\Controllers\GroqController;
 use App\Models\ChatbotFunction;

@@ -78,6 +78,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/', [OnboardingController::class, 'store'])->name('submit');
         });
     });
+    Route::get('/chatbot-functions', [FunctionsController::class, 'fetchFunction']);
 });
 
 require __DIR__.'/settings.php';

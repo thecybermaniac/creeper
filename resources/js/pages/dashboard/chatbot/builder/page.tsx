@@ -528,12 +528,12 @@
 'use client';
 
 import ChatbotLayout from '@/components/ChatbotLayout';
+import FlowActionEditor from '@/components/FlowActionEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -545,19 +545,10 @@ import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-const apiKeySchema = z.object({
-    id: z.string(),
-    name: z.string().min(1, 'Header name is required'),
-    value: z.string().min(1, 'Value is required'),
-});
-
 const ruleSchema = z.object({
     id: z.string().optional(),
     condition: z.string().min(1, 'Condition is required'),
-    responseType: z.enum(['message', 'api']),
-    message: z.string().optional(),
-    apiUrl: z.string().optional(),
-    apiKeys: z.array(apiKeySchema).optional(),
+    action: z.string().min(2, 'Action is required'),
 });
 
 const flowSchema = z.object({
@@ -567,6 +558,14 @@ const flowSchema = z.object({
 });
 
 type FlowFormValues = z.infer<typeof flowSchema>;
+
+async function fetchFunctionsApi(q?: string) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    const res = await fetch(`/chatbot-functions?${params.toString()}`);
+    if (!res.ok) return [];
+    return res.json();
+}
 
 export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
     const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -614,9 +613,7 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
             description: values.description,
             rules: values.rules.map((r) => ({
                 condition: r.condition,
-                response_type: r.responseType,
-                message: r.message,
-                function_id: r.apiUrl,
+                action: r.action,
             })),
         };
 
@@ -629,7 +626,6 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                 preserveState: true,
                 preserveScroll: true,
                 onSuccess: () => {
-                    setFlows([...flows, { ...values, id: Date.now().toString() }]);
                     setIsSheetOpen(false);
                     reset();
                 },
@@ -658,7 +654,7 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                             Add Flow
                         </Button>
                         <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                            <SheetContent className="w-[700px] overflow-y-auto sm:max-w-[700px]">
+                            <SheetContent data-sheet-content className="w-[700px] overflow-y-auto sm:max-w-[700px]">
                                 <SheetHeader>
                                     <SheetTitle>{editingFlow ? 'Edit Flow' : 'Add New Flow'}</SheetTitle>
                                     <SheetDescription>Create a flow with multiple rules</SheetDescription>
@@ -709,10 +705,7 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                                                             addRule({
                                                                 id: Date.now().toString(),
                                                                 condition: '',
-                                                                responseType: 'message',
-                                                                message: '',
-                                                                apiUrl: '',
-                                                                apiKeys: [],
+                                                                action: '',
                                                             })
                                                         }
                                                     >
@@ -751,60 +744,24 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                                                             )}
                                                         />
 
-                                                        {/* Response Type */}
+                                                        {/* Action - TipTap */}
                                                         <FormField
                                                             control={control}
-                                                            name={`rules.${index}.responseType`}
+                                                            name={`rules.${index}.action`}
                                                             render={({ field }) => (
                                                                 <FormItem>
-                                                                    <FormLabel>Response Type</FormLabel>
-                                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                                        <FormControl>
-                                                                            <SelectTrigger>
-                                                                                <SelectValue placeholder="Select response type" />
-                                                                            </SelectTrigger>
-                                                                        </FormControl>
-                                                                        <SelectContent>
-                                                                            <SelectItem value="message">Plain Message</SelectItem>
-                                                                            <SelectItem value="api">API Call</SelectItem>
-                                                                        </SelectContent>
-                                                                    </Select>
+                                                                    <FormLabel>Action</FormLabel>
+                                                                    <FormControl>
+                                                                        <FlowActionEditor
+                                                                            value={field.value}
+                                                                            onChange={field.onChange}
+                                                                            fetchFunctions={fetchFunctionsApi}
+                                                                        />
+                                                                    </FormControl>
+                                                                    <FormMessage />
                                                                 </FormItem>
                                                             )}
                                                         />
-
-                                                        {/* Message */}
-                                                        {form.watch(`rules.${index}.responseType`) === 'message' && (
-                                                            <FormField
-                                                                control={control}
-                                                                name={`rules.${index}.message`}
-                                                                render={({ field }) => (
-                                                                    <FormItem>
-                                                                        <FormLabel>Message</FormLabel>
-                                                                        <FormControl>
-                                                                            <Textarea rows={3} placeholder="Bot reply..." {...field} />
-                                                                        </FormControl>
-                                                                    </FormItem>
-                                                                )}
-                                                            />
-                                                        )}
-
-                                                        {/* API */}
-                                                        {form.watch(`rules.${index}.responseType`) === 'api' && (
-                                                            <FormField
-                                                                control={control}
-                                                                name={`rules.${index}.apiUrl`}
-                                                                render={({ field }) => (
-                                                                    <FormItem>
-                                                                        <FormLabel>API URL</FormLabel>
-                                                                        <FormControl>
-                                                                            <Input placeholder="https://api.example.com/endpoint" {...field} />
-                                                                        </FormControl>
-                                                                        <FormMessage />
-                                                                    </FormItem>
-                                                                )}
-                                                            />
-                                                        )}
                                                     </Card>
                                                 ))}
                                             </div>

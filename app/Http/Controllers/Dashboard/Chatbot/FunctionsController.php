@@ -10,9 +10,9 @@ use App\Models\ChatbotFunction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use Inertia\Response;
 use Symfony\Component\Process\Process;
 
 class FunctionsController extends Controller
@@ -154,5 +154,24 @@ class FunctionsController extends Controller
                 'logs' => $function->deployment_logs,
             ], 500);
         }
+    }
+
+    public function fetchFunction(Request $request)
+    {
+        $chatbot = Chatbot::where('user_id', Auth::id())->firstOrFail();
+        $q = $request->query('q');
+
+        $query = ChatbotFunction::query()
+            ->where('chatbot_id', $chatbot->id)
+            ->select(['id', 'name'])
+            ->orderBy('name');
+
+        if ($q) {
+            $query->where('name', 'like', "%{$q}%");
+        }
+
+        $results = $query->limit(50)->get();
+
+        return response()->json($results);
     }
 }

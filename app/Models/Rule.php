@@ -12,10 +12,7 @@ class Rule extends Model
     protected $fillable = [
         'flow_id',
         'condition',
-        'response_type',
-        'message',
-        'function_id',
-        'embeddings',
+        'action',
     ];
 
     public function flow()
