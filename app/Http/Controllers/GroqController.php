@@ -8,8 +8,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Symfony\Component\Process\Exception\ProcessFailedException;
-use Symfony\Component\Process\Process;
 
 class GroqController extends Controller
 {
@@ -162,8 +160,48 @@ class GroqController extends Controller
 
         // If there's NO next rule, treat current rule as final
         if (! $nextRule) {
-            $botResponse = $this->executeAction($currentRule->action, $sessionId);
+            $botResponse = $this->executeAction($prompt, $currentRule->action, $sessionId);
             $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+            // 🔥 WAIT FOR FUNCTION TO COMPLETE SYNCHRONOUSLY
+            if (isset($botResponse['function_id']) && $botResponse['function_id']) {
+                Log::info('Executing function synchronously', [
+                    'function_id' => $botResponse['function_id'],
+                    'session_id' => $sessionId,
+                ]);
+
+                try {
+                    $functionResult = $this->run($botResponse['function_id'], $botResponse['function_argument'] ?? []);
+                    Log::info('Function completed synchronously', [
+                        'function_id' => $botResponse['function_id'],
+                        'result' => $functionResult,
+                    ]);
+
+                    // Return combined response with function completion message
+                    return response()->json([
+                        'response' => $botResponse['message']."\n\n[Action completed successfully]",
+                        'function_id' => $botResponse['function_id'] ?? null,
+                        'function_result' => $functionResult,
+                        'session_id' => $sessionId,
+                        'flow_ended' => true,
+                        'source' => 'flow',
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error('Function execution failed', [
+                        'function_id' => $botResponse['function_id'],
+                        'error' => $e->getMessage(),
+                    ]);
+
+                    return response()->json([
+                        'response' => $botResponse['message']."\n\n[Action completed with some issues]",
+                        'function_id' => $botResponse['function_id'] ?? null,
+                        'session_id' => $sessionId,
+                        'flow_ended' => true,
+                        'source' => 'flow',
+                    ]);
+                }
+            }
+
             $this->endFlowSession($sessionId);
 
             return response()->json([
@@ -180,14 +218,58 @@ class GroqController extends Controller
         $ruleMatch = $this->checkFlowRuleWithAI($prompt, $nextRule, $flowRules, $activeFlow);
 
         if ($ruleMatch['matched']) {
-
             // ✅ Check if NEXT rule is the LAST rule
             $nextNextRule = $this->getNextRule($flowRules, $nextRule->id);
 
             if (! $nextNextRule) {
                 // ✅ NEXT RULE IS LAST → Respond with nextRule AND END FLOW immediately
-                $botResponse = $this->executeAction($nextRule->action, $sessionId);
+                $botResponse = $this->executeAction($prompt, $nextRule->action, $sessionId);
                 $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+                // 🔥 WAIT FOR FUNCTION TO COMPLETE SYNCHRONOUSLY
+                if (isset($botResponse['function_id']) && $botResponse['function_id']) {
+                    Log::info('Executing function synchronously from last rule', [
+                        'function_id' => $botResponse['function_id'],
+                        'session_id' => $sessionId,
+                    ]);
+
+                    try {
+                        $functionResult = $this->run($botResponse['function_id'], $botResponse['function_argument'] ?? []);
+                        Log::info('Function completed synchronously', [
+                            'function_id' => $botResponse['function_id'],
+                            'result' => $functionResult,
+                        ]);
+
+                        $this->endFlowSession($sessionId);
+
+                        return response()->json([
+                            'response' => $botResponse['message']."\n\n[Action completed successfully]",
+                            'function_id' => $botResponse['function_id'] ?? null,
+                            'function_result' => $functionResult,
+                            'session_id' => $sessionId,
+                            'flow_ended' => true,
+                            'current_rule_id' => $nextRule->id,
+                            'source' => 'flow',
+                        ]);
+                    } catch (\Exception $e) {
+                        Log::error('Function execution failed', [
+                            'function_id' => $botResponse['function_id'],
+                            'error' => $e->getMessage(),
+                        ]);
+
+                        $this->endFlowSession($sessionId);
+
+                        return response()->json([
+                            'response' => $botResponse['message']."\n\n[Action completed with some issues]",
+                            'function_id' => $botResponse['function_id'] ?? null,
+                            'session_id' => $sessionId,
+                            'flow_ended' => true,
+                            'current_rule_id' => $nextRule->id,
+                            'source' => 'flow',
+                        ]);
+                    }
+                }
+
                 $this->endFlowSession($sessionId);
 
                 return response()->json([
@@ -201,9 +283,65 @@ class GroqController extends Controller
                 ]);
             }
 
-            $botResponse = $this->executeAction($nextRule->action, $sessionId);
+            $botResponse = $this->executeAction($prompt, $nextRule->action, $sessionId);
 
-            // Otherwise normal flow progression
+            // 🔥 WAIT FOR FUNCTION TO COMPLETE SYNCHRONOUSLY
+            if (isset($botResponse['function_id']) && $botResponse['function_id']) {
+                Log::info('Executing function synchronously from flow rule', [
+                    'function_id' => $botResponse['function_id'],
+                    'session_id' => $sessionId,
+                    'current_rule_id' => $nextRule->id,
+                ]);
+
+                try {
+                    $functionResult = $this->run($botResponse['function_id'], $botResponse['function_argument'] ?? []);
+                    Log::info('Function completed synchronously', [
+                        'function_id' => $botResponse['function_id'],
+                        'result' => $functionResult,
+                    ]);
+
+                    // Update flow session and return response
+                    DB::table('flow_sessions')
+                        ->where('session_id', $sessionId)
+                        ->update(['current_rule_id' => $nextRule->id]);
+
+                    $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+                    return response()->json([
+                        'response' => $botResponse['message']."\n\n[Action completed successfully]",
+                        'function_id' => $botResponse['function_id'] ?? null,
+                        'function_result' => $functionResult,
+                        'session_id' => $sessionId,
+                        'flow_active' => true,
+                        'current_rule_id' => $nextRule->id,
+                        'total_rules' => $flowRules->count(),
+                        'source' => 'flow',
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error('Function execution failed', [
+                        'function_id' => $botResponse['function_id'],
+                        'error' => $e->getMessage(),
+                    ]);
+
+                    DB::table('flow_sessions')
+                        ->where('session_id', $sessionId)
+                        ->update(['current_rule_id' => $nextRule->id]);
+
+                    $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+                    return response()->json([
+                        'response' => $botResponse['message']."\n\n[Action completed with some issues]",
+                        'function_id' => $botResponse['function_id'] ?? null,
+                        'session_id' => $sessionId,
+                        'flow_active' => true,
+                        'current_rule_id' => $nextRule->id,
+                        'total_rules' => $flowRules->count(),
+                        'source' => 'flow',
+                    ]);
+                }
+            }
+
+            // Otherwise normal flow progression (no function)
             DB::table('flow_sessions')
                 ->where('session_id', $sessionId)
                 ->update(['current_rule_id' => $nextRule->id]);
@@ -228,7 +366,7 @@ class GroqController extends Controller
     /**
      * 🎯 EXECUTE ACTION WITH AI (CONTEXT-AWARE)
      */
-    private function executeAction(string $action, $sessionId)
+    private function executeAction(string $prompt, string $action, $sessionId)
     {
         try {
             $apiKey = env('GROQ_API_KEY');
@@ -242,6 +380,7 @@ class GroqController extends Controller
 
             $systemPrompt = <<<PROMPT
 You are a helpful assistant. Respond to the user's request based on the following action:
+User prompt: "{$prompt}"
 Action: "{$action}"
 Instructions:
 - Provide a clear and concise response based on the action.
@@ -249,20 +388,21 @@ Instructions:
 - Avoid unnecessary details or explanations.
 - In the action, look for a pattern like this: {function:{"id":7,"name":"Test Function"}} and if found, extract the "id" value and include it in your response as needed.
 - Some actions may require you to pass an argument to a function. To determine the appropriate argument:
-  - Review the recent conversation history for relevant information, {$conversationHistory}.
+  - Look for a pattern like this in the action: {{name}}, the two curly braces being the main pattern.
+  - Review the recent conversation history or the user's prompt for relevant information that matches the argument. User prompt: {$prompt}, recent conversation history: {$conversationHistory}.
   - Extract key details that align with the action's purpose.
-  - Format the argument as a simple string.
+  - Format the argument as a JSON with key and value pairs.
 Example:
-- If the action is "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}" and the conversation history includes user message of "I love the service but it could be improved in some areas.", then set function_id to 12 and function_argument to "I love the service but it could be improved in some areas."
+- If the action is "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}. Argument to include: {{feedback}} {{username}}" and the user prompt or conversation history includes user message of "I love the service but it could be improved in some areas." and where the user mentioned his/her name: "My name is Harrison", then set function_id to 12 and function_argument to {"feedback": "I love the service but it could be improved in some areas.", "username": "Harrison"}
 - If no relevant information is found in the conversation history, set the function_argument to null.
 - Return ONLY JSON: {"message": "your response message here", "function_id": function_id or null, "function_argument": argument or null}
 Another argument example:
-- If the action is "Commend the user for complying and tell him/her that the account has been created and then call the {function:{"id":7,"name":"Test Function"}}." and the conversation history includes user message of a name e.g "Harrison Ehiogu" or an email e.g "harry@gmail.com", then set function_id to 7 and function_argument to the name or email found in the conversation history.
+- If the action is "Commend the user for complying and tell him/her that the account has been created and then call the {function:{"id":7,"name":"Test Function"}}. Include the argument {{name}}" and the user prompt or conversation history includes user message of a name e.g "Harrison Ehiogu" or an email e.g "harry@gmail.com", then set function_id to 7 and function_argument to the name or email - in JSON - found in the conversation history or user prompt.
 - If no name or email is found in the conversation history, set the function_argument to null
 Example action: "Ask the user for their email address."
 Example response:
 {"message": "Could you please provide your email address?", "function_id": null}
-Example action with function: "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}"
+Example action with function: "Collect user feedback. {function:{"id":12,"name":"Feedback Collection"}}. {{feedback}}"
 Example response:
 {"message": "We value your feedback! Please share your thoughts.", "function_id": 12, "function_argument": "user feedback"}
 Return ONLY JSON, no other text.
@@ -442,9 +582,9 @@ PROMPT;
         // Create flow session using raw SQL for boolean
         try {
             DB::insert('
-                INSERT INTO flow_sessions (session_id, chatbot_id, flow_id, current_rule_id, is_active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, true, ?, ?)
-            ', [
+            INSERT INTO flow_sessions (session_id, chatbot_id, flow_id, current_rule_id, is_active, created_at, updated_at)
+            VALUES (?, ?, ?, ?, true, ?, ?)
+        ', [
                 $sessionId,
                 $chatbotId,
                 $flow->id,
@@ -462,7 +602,54 @@ PROMPT;
         }
 
         // Store conversation history
-        $botResponse = $this->executeAction($firstRule->action, $sessionId);
+        $botResponse = $this->executeAction($prompt, $firstRule->action, $sessionId);
+
+        // 🔥 WAIT FOR FUNCTION TO COMPLETE SYNCHRONOUSLY
+        if (isset($botResponse['function_id']) && $botResponse['function_id']) {
+            Log::info('Executing function synchronously from new flow', [
+                'function_id' => $botResponse['function_id'],
+                'session_id' => $sessionId,
+            ]);
+
+            try {
+                $functionResult = $this->run($botResponse['function_id'], $botResponse['function_argument'] ?? []);
+                Log::info('Function completed synchronously', [
+                    'function_id' => $botResponse['function_id'],
+                    'result' => $functionResult,
+                ]);
+
+                $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+                return response()->json([
+                    'response' => $botResponse['message']."\n\n[Action completed successfully]",
+                    'function_id' => $botResponse['function_id'] ?? null,
+                    'function_result' => $functionResult,
+                    'session_id' => $sessionId,
+                    'flow_active' => true,
+                    'flow_id' => $flow->id,
+                    'current_rule_id' => $firstRule->id,
+                    'source' => 'flow',
+                ]);
+            } catch (\Exception $e) {
+                Log::error('Function execution failed', [
+                    'function_id' => $botResponse['function_id'],
+                    'error' => $e->getMessage(),
+                ]);
+
+                $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
+
+                return response()->json([
+                    'response' => $botResponse['message']."\n\n[Action completed with some issues]",
+                    'function_id' => $botResponse['function_id'] ?? null,
+                    'session_id' => $sessionId,
+                    'flow_active' => true,
+                    'flow_id' => $flow->id,
+                    'current_rule_id' => $firstRule->id,
+                    'source' => 'flow',
+                ]);
+            }
+        }
+
         $this->storeConversationHistory($sessionId, $prompt, $botResponse['message'], 'flow');
 
         return response()->json([
@@ -791,50 +978,31 @@ PROMPT;
         return trim($text);
     }
 
+    /**
+     * 🚀 RUN FUNCTION SYNCHRONOUSLY
+     */
     public function run(int $functionId, $payload)
     {
-        // Get the path to your runner.js file
-        $runnerPath = base_path('functions/runner.js');
-
-        // Create the process
-        $process = new Process([
-            'node',
-            $runnerPath,
-            (string) $functionId,
-        ]);
-
-        // Set the input (JSON payload to stdin)
-        $process->setInput(json_encode($payload));
-
-        // Set timeout (optional, in seconds)
-        $process->setTimeout(60);
-
-        // Run the process
         try {
-            $process->mustRun();
+            Log::info('Starting function execution', [
+                'function_id' => $functionId,
+                'payload' => $payload,
+            ]);
 
-            // Get the output from the process
-            $output = $process->getOutput();
-
-            // Parse the JSON response
-            $result = json_decode($output, true);
-
-            // Check if there was an error in the Node.js process
-            if (isset($result['error'])) {
-                return response()->json([
-                    'error' => 'Function execution failed',
-                    'details' => $result,
-                ], 500);
+            if (! is_array($payload) && ! is_object($payload)) {
+                return ['success' => false, 'error' => 'Invalid payload'];
             }
 
-            return response()->json($result);
+            // Call FunctionRunnerController instead of using Node
+            $runner = new FunctionRunnerController;
+            $result = $runner->run($functionId, $payload);
 
-        } catch (ProcessFailedException $exception) {
-            return response()->json([
-                'error' => 'Process failed to execute',
-                'message' => $exception->getMessage(),
-                'output' => $process->getErrorOutput(),
-            ], 500);
+            return $result;
+
+        } catch (\Exception $e) {
+            Log::error('Function error', ['error' => $e->getMessage()]);
+
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 }

@@ -81,5 +81,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/chatbot-functions', [FunctionsController::class, 'fetchFunction']);
 });
 
+Route::get('/test-env', function () {
+    // Test 1: What PHP sees
+    $phpEnv = [
+        'PATH' => getenv('PATH'),
+        'NODE_PATH' => getenv('NODE_PATH'),
+        'USERNAME' => getenv('USERNAME'),
+        'cwd' => getcwd(),
+    ];
+
+    // Test 2: What terminal sees (via shell)
+    $terminalEnv = shell_exec('cd /d "'.base_path('functions').'" && node -e "console.log(JSON.stringify({cwd: process.cwd(), env: process.env}))"');
+
+    return response()->json([
+        'php_environment' => $phpEnv,
+        'terminal_environment' => $terminalEnv ? json_decode($terminalEnv, true) : 'Failed',
+    ]);
+});
+
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
