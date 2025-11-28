@@ -144,11 +144,13 @@ class GroqController extends Controller
             ->orderBy('id')
             ->get();
 
+        $flow = DB::table('flows')->where('id', $activeFlow->flow_id)->first();
+
         if ($this->shouldExitFlow($prompt)) {
             $this->endFlowSession($sessionId);
 
             return response()->json([
-                'response' => 'Flow ended. How can I help you with something else?',
+                'response' => $flow->name.' flow ended. can I help you with something else?',
                 'session_id' => $sessionId,
                 'flow_ended' => true,
                 'source' => 'system',
@@ -360,7 +362,7 @@ class GroqController extends Controller
             ]);
         }
 
-        return $this->handleRuleMismatch($prompt, $sessionId, $currentRule, $activeFlow, $flowRules);
+        return $this->handleRuleMismatch($prompt, $sessionId, $nextRule, $activeFlow, $flowRules);
     }
 
     /**
@@ -752,40 +754,43 @@ PROMPT;
 
         $apiKey = env('GROQ_API_KEY');
         if (! $apiKey) {
-            return response()->json([
-                'response' => "I'm currently guiding you through: ".($flow->name ?? 'this process').". Please provide appropriate input for this step, or say 'exit' to end this flow.",
-                'session_id' => $sessionId,
-                'flow_active' => true,
-                'source' => 'flow_guidance',
-            ]);
+            Log::info('API key not found');
         }
 
         // Get only the most recent conversation for context
-        $conversationHistory = $this->getConversationHistory($sessionId, 2);
+        $conversationHistory = $this->getConversationHistory($sessionId, 3);
 
         $systemPrompt = <<<PROMPT
-You are assisting a user who is in the middle of a guided process.
+You are assisting a user who is in the middle of a guided process - a flow.
 
 IMPORTANT CONTEXT:
 - The user just said: "{$prompt}"
-- But the system was expecting: "{$currentRule->condition}"
-- The user is at step that requires: {$currentRule->condition}
+- But the system was expecting a condition: "{$currentRule->condition}" which needs the action: "{$currentRule->action}"
+- The user is at step that requires the condition: {$currentRule->condition} with action: {$currentRule->action}
+- Use this Conversation context to fully understand the situation:
+{$conversationHistory}
+- The flow they are in is called: "{$flow->name}"
+- This is the rule context for the entire flow: {$flowRules}
+
 
 Your task is SIMPLE:
 1. Briefly acknowledge their input
-2. Clearly state what is needed RIGHT NOW
-3. Keep it very short and direct
-4. Offer an exit option
+2. Clearly state what is needed RIGHT NOW if they wish to continue with the flow
+3. Interprete the action required {$currentRule->action} and use it to guide your response
+4. Do NOT deviate from the flow
+5. Do NOT attempt to answer any questions outside the flow
+6. Keep it very short and direct
+7. Offer an exit option
+8. From the conversation history, briefly explain to the user why their input did not meet the requirement
 
 DO NOT:
-- Reference previous steps unless absolutely necessary
 - Make assumptions about what they've already provided
 - Write long explanations
 
-Example response if user provides name/email when not expected:
-"Thanks for the information! Right now I need you to [current requirement]. Or say 'exit' to stop."
+Example response if user provides name/email when their address is needed:
+"Thanks for the information! Right now I need you to [do the appropiate thing e.g providing an address] because previously you asked to get registered and I asked you to provide your name/email which you did, and then I asked you to provide your address, hence why providing your name/email again won't work. If you wish to stop the {$flow->name} flow, please say 'exit' to stop."
 
-Return ONLY your response message, no JSON or other formatting.
+Return ONLY your response message, no JSON or other formatting, and shorten your explanations and responses in a conversational manner.
 PROMPT;
 
         $response = Http::withHeaders([
@@ -802,12 +807,14 @@ PROMPT;
         ]);
 
         if ($response->failed()) {
-            return response()->json([
-                'response' => "I need you to: {$currentRule->condition}. Please provide this information, or say 'exit' to end this process.",
-                'session_id' => $sessionId,
-                'flow_active' => true,
-                'source' => 'flow_guidance',
+            Log::info('Flow mismatch API failed', [
+                'status' => $response->status(),
+                'response' => $response->body(),
             ]);
+
+            return response()->json([
+                'error' => 'Flow guidance request failed',
+            ], $response->status());
         }
 
         $responseData = $response->json();
