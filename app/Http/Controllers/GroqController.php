@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\EmbeddingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -16,77 +17,52 @@ class GroqController extends Controller
         try {
             $prompt = trim($request->input('prompt', ''));
 
-            // Use session_id from request or generate new one
             $sessionId = $request->input('session_id');
             if (! $sessionId) {
                 $sessionId = (string) Str::uuid();
-                Log::warning('NO SESSION ID PROVIDED - Generating new one', ['new_session_id' => $sessionId]);
+                Log::warning('NO SESSION ID PROVIDED - Generating new one', [
+                    'new_session_id' => $sessionId,
+                ]);
             }
 
             Log::info('=== CHAT REQUEST ===', [
                 'chatbot' => $chatbotSlug,
                 'prompt' => $prompt,
                 'session_id' => $sessionId,
-                'has_session_id' => ! empty($request->input('session_id')),
             ]);
 
-            if (empty($prompt)) {
+            if ($prompt === '') {
                 return response()->json(['error' => 'Prompt cannot be empty'], 400);
             }
 
-            // ✅ Validate chatbot
-            $chatbot = DB::table('chatbots')->where('slug', $chatbotSlug)->first();
+            $chatbot = Cache::remember(
+                "chatbot:slug:{$chatbotSlug}",
+                now()->addHour(),
+                fn () => DB::table('chatbots')->where('slug', $chatbotSlug)->first()
+            );
+
             if (! $chatbot) {
                 return response()->json(['error' => 'Chatbot not found'], 404);
             }
 
             $chatbotId = $chatbot->id;
 
-            // ==========================================================
-            // 🎯 CHECK FOR ACTIVE FLOW SESSION (THIS SHOULD ALWAYS BE FIRST!)
-            // ==========================================================
             $activeFlow = $this->getActiveFlowSession($sessionId, $chatbotId);
 
             if ($activeFlow) {
-                Log::info('ACTIVE FLOW FOUND - Processing within flow', [
-                    'flow_id' => $activeFlow->flow_id,
-                    'current_rule_id' => $activeFlow->current_rule_id,
-                    'session_id' => $sessionId,
-                ]);
-
                 return $this->handleActiveFlow($prompt, $sessionId, $activeFlow, $chatbotId);
             }
 
-            Log::info('NO ACTIVE FLOW FOUND', [
-                'session_id' => $sessionId,
-                'chatbot_id' => $chatbotId,
-            ]);
-
-            // ==========================================================
-            // 🎯 CHECK FOR NEW FLOW TRIGGER (ONLY IF NO ACTIVE FLOW)
-            // ==========================================================
-            Log::info('Checking for new flow triggers');
             $matchedFlow = $this->findMatchingFlow($prompt, $chatbotId);
 
             if ($matchedFlow) {
-                Log::info('FLOW TRIGGERED', [
-                    'flow_id' => $matchedFlow->id,
-                    'flow_name' => $matchedFlow->name,
-                    'session_id' => $sessionId,
-                ]);
-
                 return $this->startNewFlow($prompt, $sessionId, $matchedFlow, $chatbotId);
             }
 
-            Log::info('NO FLOW TRIGGERED - Falling back to knowledge base');
-
-            // ==========================================================
-            // 📚 KNOWLEDGE BASE FALLBACK
-            // ==========================================================
             return $this->handleKnowledgeBaseFallback($prompt, $chatbotId, $sessionId);
 
         } catch (\Exception $e) {
-            Log::error('GroqController error: '.$e->getMessage());
+            Log::error('GroqController error', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'error' => 'Internal server error',
@@ -100,23 +76,33 @@ class GroqController extends Controller
      */
     private function getActiveFlowSession(string $sessionId, int $chatbotId)
     {
-        Log::info('Looking for active flow session', [
-            'session_id' => $sessionId,
-            'chatbot_id' => $chatbotId,
-        ]);
+        $cacheKey = "flow_session:{$chatbotId}:{$sessionId}";
 
-        $session = DB::table('flow_sessions')
-            ->where('session_id', $sessionId)
-            ->where('chatbot_id', $chatbotId)
-            ->whereRaw('is_active = true')
-            ->first();
+        try {
+            return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($sessionId, $chatbotId) {
+                Log::info('Looking for active flow session', [
+                    'session_id' => $sessionId,
+                    'chatbot_id' => $chatbotId,
+                ]);
 
-        Log::info('Flow session query result', [
-            'found' => $session ? 'YES' : 'NO',
-            'session_id' => $sessionId,
-        ]);
+                $session = DB::table('flow_sessions')
+                    ->where('session_id', $sessionId)
+                    ->where('chatbot_id', $chatbotId)
+                    ->whereRaw('is_active = true')
+                    ->first();
 
-        return $session;
+                Log::info('Flow session query result', [
+                    'found' => $session ? 'YES' : 'NO',
+                    'session_id' => $sessionId,
+                ]);
+
+                return $session;
+            });
+        } catch (\Throwable $e) {
+            Log::error('Failed to fetch active flow session', ['error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /**
@@ -134,7 +120,7 @@ class GroqController extends Controller
             ->first();
 
         if (! $currentRule) {
-            $this->endFlowSession($sessionId);
+            $this->endFlowSession($sessionId, $chatbotId);
 
             return response()->json(['error' => 'Flow configuration error'], 500);
         }
@@ -147,7 +133,7 @@ class GroqController extends Controller
         $flow = DB::table('flows')->where('id', $activeFlow->flow_id)->first();
 
         if ($this->shouldExitFlow($prompt)) {
-            $this->endFlowSession($sessionId);
+            $this->endFlowSession($sessionId, $chatbotId);
 
             return response()->json([
                 'response' => $flow->name.' flow ended. can I help you with something else?',
@@ -204,7 +190,7 @@ class GroqController extends Controller
                 }
             }
 
-            $this->endFlowSession($sessionId);
+            $this->endFlowSession($sessionId, $chatbotId);
 
             return response()->json([
                 'response' => $botResponse['message']."\n\n[Flow completed]",
@@ -242,7 +228,7 @@ class GroqController extends Controller
                             'result' => $functionResult,
                         ]);
 
-                        $this->endFlowSession($sessionId);
+                        $this->endFlowSession($sessionId, $chatbotId);
 
                         return response()->json([
                             'response' => $botResponse['message']."\n\n[Action completed successfully]",
@@ -259,7 +245,7 @@ class GroqController extends Controller
                             'error' => $e->getMessage(),
                         ]);
 
-                        $this->endFlowSession($sessionId);
+                        $this->endFlowSession($sessionId, $chatbotId);
 
                         return response()->json([
                             'response' => $botResponse['message']."\n\n[Action completed with some issues]",
@@ -272,7 +258,7 @@ class GroqController extends Controller
                     }
                 }
 
-                $this->endFlowSession($sessionId);
+                $this->endFlowSession($sessionId, $chatbotId);
 
                 return response()->json([
                     'response' => $botResponse['message']."\n\n[Flow completed]",
@@ -451,6 +437,12 @@ PROMPT;
      */
     private function checkFlowRuleWithAI(string $prompt, $currentRule, $flowRules, $activeFlow)
     {
+        $cacheKey = "flow_rule:{$currentRule->id}:".sha1($prompt);
+
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+
         try {
             $apiKey = env('GROQ_API_KEY');
             if (! $apiKey) {
@@ -502,11 +494,15 @@ PROMPT;
             $content = $responseData['choices'][0]['message']['content'] ?? '{}';
             $result = json_decode($content, true);
 
-            return [
+            $result = [
                 'matched' => $result['matched'] ?? false,
                 'confidence' => $result['confidence'] ?? 0,
                 'reason' => $result['reason'] ?? '',
             ];
+
+            Cache::put($cacheKey, $result, now()->addMinutes(15));
+
+            return $result;
 
         } catch (\Exception $e) {
             Log::error('Flow rule matching error: '.$e->getMessage());
@@ -536,22 +532,26 @@ PROMPT;
      */
     private function findMatchingFlow(string $prompt, int $chatbotId)
     {
-        $flows = DB::table('flows')
-            ->where('chatbot_id', $chatbotId)
-            ->get();
+        $flows = Cache::remember(
+            "flows:{$chatbotId}",
+            now()->addHour(),
+            fn () => DB::table('flows')->where('chatbot_id', $chatbotId)->get()
+        );
 
         foreach ($flows as $flow) {
-            // Only check first rule of each flow for triggering
-            $firstRule = DB::table('rules')
-                ->where('flow_id', $flow->id)
-                ->orderBy('id')
-                ->first();
+            $firstRule = Cache::remember(
+                "flow_first_rule:{$flow->id}",
+                now()->addHour(),
+                fn () => DB::table('rules')->where('flow_id', $flow->id)->orderBy('id')->first()
+            );
 
-            if ($firstRule) {
-                $match = $this->checkSingleRuleMatch($prompt, $firstRule);
-                if ($match['matched'] && $match['confidence'] >= 0.7) {
-                    return $flow;
-                }
+            if (! $firstRule) {
+                continue;
+            }
+
+            $match = $this->checkSingleRuleMatch($prompt, $firstRule);
+            if ($match['matched'] && $match['confidence'] >= 0.7) {
+                return $flow;
             }
         }
 
@@ -671,6 +671,12 @@ PROMPT;
      */
     private function checkSingleRuleMatch(string $prompt, $rule)
     {
+        $cacheKey = "rule_match:{$rule->id}:".sha1($prompt);
+
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+
         try {
             $apiKey = env('GROQ_API_KEY');
             if (! $apiKey) {
@@ -732,11 +738,15 @@ PROMPT;
                 'confidence' => $result['confidence'] ?? 0,
             ]);
 
-            return [
+            $result = [
                 'matched' => $result['matched'] ?? false,
                 'confidence' => $result['confidence'] ?? 0,
                 'reason' => $result['reason'] ?? '',
             ];
+
+            Cache::put($cacheKey, $result, now()->addDay());
+
+            return $result;
 
         } catch (\Exception $e) {
             Log::error('Rule matching error: '.$e->getMessage());
@@ -848,16 +858,21 @@ PROMPT;
     /**
      * 🎯 END FLOW SESSION
      */
-    private function endFlowSession(string $sessionId)
+    private function endFlowSession(string $sessionId, int $chatbotId)
     {
-        // Use raw SQL for PostgreSQL boolean
-        DB::update('
-            UPDATE flow_sessions 
-            SET is_active = false, ended_at = ?, updated_at = ?
-            WHERE session_id = ?
-        ', [now(), now(), $sessionId]);
+        Cache::forget("flow_session:{$chatbotId}:{$sessionId}");
 
-        Log::info('Flow session ended', ['session_id' => $sessionId]);
+        DB::update('
+        UPDATE flow_sessions 
+        SET is_active = false, ended_at = ?, updated_at = ?
+        WHERE session_id = ?
+    ', [now(), now(), $sessionId]);
+
+        Log::info('Flow session ended', [
+            'session_id' => $sessionId,
+            'chatbot_id' => $chatbotId,
+        ]);
+
     }
 
     /**
@@ -873,6 +888,9 @@ PROMPT;
             'created_at' => now(),
         ]);
 
+        Cache::forget("conversation:{$sessionId}:3");
+        Cache::forget("conversation:{$sessionId}:5");
+
         Log::info('Conversation history stored', [
             'session_id' => $sessionId,
             'source' => $source,
@@ -884,20 +902,24 @@ PROMPT;
      */
     private function getConversationHistory(string $sessionId, int $limit = 5): string
     {
-        $history = DB::table('conversation_histories')
-            ->where('session_id', $sessionId)
-            ->orderBy('created_at', 'desc')
-            ->limit($limit)
-            ->get()
-            ->reverse();
+        $key = "conversation:{$sessionId}:{$limit}";
 
-        $formattedHistory = '';
-        foreach ($history as $entry) {
-            $formattedHistory .= 'User: '.$entry->user_message."\n";
-            $formattedHistory .= 'Assistant: '.$entry->bot_response."\n\n";
-        }
+        return Cache::remember($key, now()->addMinutes(5), function () use ($sessionId, $limit) {
+            $history = DB::table('conversation_histories')
+                ->where('session_id', $sessionId)
+                ->orderBy('created_at', 'desc')
+                ->limit($limit)
+                ->get()
+                ->reverse();
 
-        return $formattedHistory;
+            $formattedHistory = '';
+            foreach ($history as $entry) {
+                $formattedHistory .= 'User: '.$entry->user_message."\n";
+                $formattedHistory .= 'Assistant: '.$entry->bot_response."\n\n";
+            }
+
+            return $formattedHistory;
+        });
     }
 
     /**
@@ -908,25 +930,30 @@ PROMPT;
         // Get conversation history for context
         $conversationHistory = $this->getConversationHistory($sessionId, 5);
 
-        // Generate embedding for knowledge base search
-        $queryEmbedding = EmbeddingService::generate($this->normalizeText($prompt));
+        $cacheKey = "kb_context:{$chatbotId}:".sha1($prompt);
 
-        if (! $queryEmbedding) {
-            return response()->json(['error' => 'Failed to generate query embedding'], 500);
-        }
+        $context = Cache::remember($cacheKey, now()->addHours(12), function () use ($prompt, $chatbotId) {
+            $embedding = EmbeddingService::generate(trim($prompt));
+            if (! $embedding) {
+                return null;
+            }
 
-        $vectorString = '['.implode(',', $queryEmbedding).']';
+            $vector = '['.implode(',', $embedding).']';
 
-        $results = DB::select('
+            $results = DB::select('
             SELECT content
             FROM knowledge_bases
             WHERE chatbot_id = ?
             ORDER BY embedding <-> ?::vector
             LIMIT 5
-        ', [$chatbotId, $vectorString]);
+        ', [$chatbotId, $vector]);
 
-        $results = collect($results);
-        $context = $results->pluck('content')->implode("\n\n");
+            return collect($results)->pluck('content')->implode("\n\n");
+        });
+
+        if (! $context) {
+            return response()->json(['error' => 'Failed to retrieve knowledge base'], 500);
+        }
 
         // Call Groq API with conversation history
         $apiKey = env('GROQ_API_KEY');
@@ -936,7 +963,7 @@ PROMPT;
             return response()->json(['error' => 'API configuration error'], 500);
         }
 
-        $systemPrompt = "You are a helpful assistant. Use the following knowledge base context when answering questions:\n\n".$context;
+        $systemPrompt = "You are a helpful assistant. Use the following knowledge base context when answering questions:\n\n".$context.". When answering, personalize the response to the user's needs and keep it concise. Use pronouns like 'we', 'us', and 'our' to show you are representing the organization that's using this assistant.";
 
         if (! empty($conversationHistory)) {
             $systemPrompt .= "\n\nPrevious conversation context:\n".$conversationHistory;
