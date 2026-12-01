@@ -11,9 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('chatbot_rules', function (Blueprint $table) {
+        Schema::create('chatbot_rules', function (Blueprint $table) {
+            $table->id();
             $table->integer('user_id')->after('id');
             $table->integer('chatbot_id')->after('user_id');
+            $table->unsignedBigInteger('flow_id');
+            $table->string('condition');
+            $table->enum('response_type', ['message', 'function']);
+            $table->string('message')->nullable();
+            $table->unsignedBigInteger('function_id')->nullable();
+            $table->timestamps();
         });
     }
 
@@ -22,6 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('modify_chatbot_rules');
+        Schema::dropIfExists('chatbot_rules');
     }
 };

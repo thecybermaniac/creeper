@@ -22,7 +22,7 @@ const Onboarding = () => {
         resolver: zodResolver(formSchema),
         defaultValues: {
             chatbotName: '',
-            chatbotDescription: ''
+            chatbotDescription: '',
         },
     });
 
