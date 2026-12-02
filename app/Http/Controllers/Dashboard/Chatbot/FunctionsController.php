@@ -90,7 +90,7 @@ class FunctionsController extends Controller
         // Mark pending and dispatch job
         $function->update([
             'deployment_status' => 'pending',
-            'deployment_log' => null,
+            'deployment_logs' => null,
         ]);
 
         DeployChatbotFunctionJob::dispatch($function);

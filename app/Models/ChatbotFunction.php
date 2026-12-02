@@ -14,13 +14,10 @@ class ChatbotFunction extends Model
         'env_variables',
         'deployment_status',
         'deployment_url',
-        'deployment_log',
-        'deployed_at',
-        'deployment_version',
+        'deployment_logs',
     ];
 
     protected $casts = [
         'env_variables' => 'array',
-        'deployed_at' => 'datetime',
     ];
 }

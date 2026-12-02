@@ -14,9 +14,9 @@ return new class extends Migration
         Schema::create('flow_sessions', function (Blueprint $table) {
             $table->id();
             $table->string('session_id');
-            $table->foreignId('chatbot_id');
-            $table->foreignId('flow_id');
-            $table->foreignId('current_rule_id'); // Changed from current_rule_index
+            $table->foreignId('chatbot_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('flow_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('current_rule_id')->constrained('rules')->cascadeOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamp('ended_at')->nullable();
             $table->timestamps();

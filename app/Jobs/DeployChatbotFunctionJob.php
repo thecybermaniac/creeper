@@ -96,7 +96,7 @@ class DeployChatbotFunctionJob implements ShouldQueue
         if (! $uploadedUrl) {
             $this->function->update([
                 'deployment_status' => 'failed',
-                'deployment_logs' => ($this->function->deployment_log ?? '')."\nUpload failed",
+                'deployment_logs' => ($this->function->deployment_logs ?? '')."\nUpload failed",
             ]);
 
             return;

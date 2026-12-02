@@ -12,14 +12,32 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('knowledge_bases', function (Blueprint $table) {
+        $isPostgres = DB::getDriverName() === 'pgsql';
+
+        // Requires the pgvector extension to be installed on the database server.
+        if ($isPostgres) {
+            DB::statement('CREATE EXTENSION IF NOT EXISTS vector');
+        }
+
+        Schema::create('knowledge_bases', function (Blueprint $table) use ($isPostgres) {
             $table->id();
-            $table->unsignedBigInteger("user_id");
-            $table->unsignedBigInteger("chatbot_id");
-            $table->string("title");
-            $table->text("content")->nullable();
-            $table->string("source")->nullable();
-            $table->json("metadata")->nullable();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('chatbot_id')->index()->constrained()->cascadeOnDelete();
+            $table->text('title');
+            $table->text('content');
+            $table->text('source');
+            $table->string('type'); // upload | database | scrape | api
+            $table->text('description')->nullable();
+            $table->json('metadata')->nullable();
+
+            // 768 dimensions matches all-mpnet-base-v2 (see EmbeddingService).
+            // Other drivers (SQLite in tests) have no vector type.
+            if ($isPostgres) {
+                $table->vector('embedding', 768);
+            } else {
+                $table->text('embedding');
+            }
+
             $table->timestamps();
         });
     }

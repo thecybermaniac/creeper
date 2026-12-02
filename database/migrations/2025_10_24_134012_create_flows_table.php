@@ -13,9 +13,9 @@ return new class extends Migration
     {
         Schema::create('flows', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('chatbot_id');
-            $table->string('name');
-            $table->string('description');
+            $table->foreignId('chatbot_id')->index()->constrained()->cascadeOnDelete();
+            $table->text('name');
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }

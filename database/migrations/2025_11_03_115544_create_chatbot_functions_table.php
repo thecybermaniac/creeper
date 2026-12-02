@@ -13,11 +13,14 @@ return new class extends Migration
     {
         Schema::create('chatbot_functions', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('chatbot_id');
+            $table->foreignId('chatbot_id')->index()->constrained()->cascadeOnDelete();
             $table->string('name');
             $table->text('description')->nullable();
             $table->text('code');
-            $table->string('endpoint_url');
+            $table->json('env_variables')->nullable();
+            $table->string('deployment_status')->default('unpublished'); // unpublished | pending | deploying | deployed | failed
+            $table->text('deployment_url')->nullable();
+            $table->text('deployment_logs')->nullable();
             $table->timestamps();
         });
     }

@@ -13,11 +13,9 @@ return new class extends Migration
     {
         Schema::create('rules', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('flow_id');
-            $table->string('condition');
-            $table->enum('response_type', ['message', 'function']);
-            $table->string('message')->nullable();
-            $table->unsignedBigInteger('function_id')->nullable();
+            $table->foreignId('flow_id')->index()->constrained()->cascadeOnDelete();
+            $table->text('condition');
+            $table->text('action');
             $table->timestamps();
         });
     }
