@@ -24,9 +24,9 @@ class HandleOnboarded
             return redirect()->route('login');
         }
 
-        if ($user && $user->created_at->diffInHours(now()) < 24) {
-            return redirect()->route("onboarding.main");
-        }
+        // if ($user && $user->created_at->diffInHours(now()) < 24) {
+        //     return redirect()->route("onboarding.main");
+        // }
 
         return $next($request);
     }

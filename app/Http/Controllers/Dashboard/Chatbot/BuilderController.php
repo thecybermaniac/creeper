@@ -12,7 +12,7 @@ class BuilderController extends Controller
 {
     public function render($slug)
     {
-        $chatbot = Chatbot::with('flow')->where('slug', $slug)->firstOrFail();
+        $chatbot = Chatbot::with('flow', 'flow.rules')->where('slug', $slug)->firstOrFail();
 
         return Inertia::render('dashboard/chatbot/builder/page', [
             'chatbot' => $chatbot,

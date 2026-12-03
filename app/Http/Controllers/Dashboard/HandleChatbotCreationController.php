@@ -7,6 +7,7 @@ use App\Models\Chatbot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class HandleChatbotCreationController extends Controller
@@ -17,7 +18,7 @@ class HandleChatbotCreationController extends Controller
         $validated = $request->validate([
             'chatbotName' => 'required|string|max:100',
             'chatbotDescription' => 'required|string|max:500',
-            'image' => 'nullable|file|mimes:jpg,jpeg,png|max:2048',
+            'image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         // ✅ Create user (or chatbot)
@@ -33,24 +34,37 @@ class HandleChatbotCreationController extends Controller
 
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-            $filename = uniqid() . '_' . $file->getClientOriginalName();
 
-            // ✅ Upload to Supabase storage
+            $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+
+            $supabaseUrl = rtrim(env('SUPABASE_URL'), '/');
+            $serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . env('SUPABASE_SERVICE_ROLE_KEY'),
-                'Content-Type'  => 'application/octet-stream',
+                'apikey' => $serviceKey,
+                'Authorization' => 'Bearer ' . $serviceKey,
+                'Content-Type' => $file->getMimeType(),
+                'x-upsert' => 'false',
             ])->withBody(
                 file_get_contents($file->getRealPath()),
-                'application/octet-stream'
-            )->put(
-                env('SUPABASE_URL') . '/storage/v1/object/creeper/chatbot-avatar/' . $filename
+                $file->getMimeType()
+            )->post(
+                $supabaseUrl . '/storage/v1/object/creeper/chatbot-avatar/' . $filename
             );
 
-            if ($response->successful()) {
-                $imageUrl = env('SUPABASE_URL') . '/storage/v1/object/public/creeper/chatbot-avatar/' . $filename;
-            } else {
-                return back()->withErrors(['image' => 'Image upload failed.']);
+            if (!$response->successful()) {
+                Log::error('Supabase image upload failed', [
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+
+                return back()->withErrors([
+                    'image' => 'Image upload failed: ' . $response->body()
+                ]);
             }
+
+            $imageUrl = $supabaseUrl .
+                '/storage/v1/object/public/creeper/chatbot-avatar/' . $filename;
         }
 
         if ($imageUrl) {
@@ -59,6 +73,6 @@ class HandleChatbotCreationController extends Controller
             ]);
         }
 
-        return redirect()->route('dashboard');
+        return redirect()->route('dashboard.chatbots');
     }
 }

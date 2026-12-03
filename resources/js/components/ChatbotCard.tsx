@@ -75,7 +75,6 @@ const ChatbotCard = ({ bot }: { bot: any }) => {
                         size="sm"
                         className="flex-1"
                         asChild
-                        onClick={() => router.get(route('dashboard.organizations.edit', bot.id))}
                     >
                         <Button onClick={() => router.get(route("dashboard.chatbots.show", { chatbot: bot.slug }))}>
                             <Settings className="h-3 w-3" />

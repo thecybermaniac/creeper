@@ -36,13 +36,16 @@ const Onboarding = () => {
             formData.append('image', file);
         }
         router.post(route('onboarding.submit'), formData, {
-            forceFormData: true, // required for file uploads
+            forceFormData: true,
+
             onSuccess: () => {
-                router.visit(route('dashboard'));
+                console.log('Chatbot created successfully');
             },
+
             onFinish: () => setIsLoading(false),
+
             onError: (error) => {
-                console.log(error);
+                console.log('Submission errors:', error);
             },
         });
     }

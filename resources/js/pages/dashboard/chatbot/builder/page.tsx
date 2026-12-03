@@ -570,7 +570,9 @@ async function fetchFunctionsApi(q?: string) {
 export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [editingFlow, setEditingFlow] = useState<FlowFormValues | null>(null);
-    const [flows, setFlows] = useState<FlowFormValues[]>([]);
+    const [flows, setFlows] = useState<FlowFormValues[]>(chatbot.flow || []);
+
+    console.log('Initial flows:', flows);
 
     const form = useForm<FlowFormValues>({
         resolver: zodResolver(flowSchema),
@@ -780,7 +782,7 @@ export default function Builder({ chatbot }: { chatbot: ChatbotModel }) {
                     </div>
                 </CardHeader>
                 <CardContent className="p-0">
-                    {flows.length > 0 ? (
+                    {flows && flows?.length > 0 ? (
                         <Table>
                             <TableHeader>
                                 <TableRow>

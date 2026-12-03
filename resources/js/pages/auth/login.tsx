@@ -85,13 +85,13 @@ const Login = ({ canResetPassword }: { canResetPassword: boolean }) => {
                             Sign In
                         </CustomButton>
                         <AuthDivider />
-                        <CustomButton type="button" variant="secondary" icon={<GithubIcon className="scale-[1.5]" />} iconPosition="left">
+                        <CustomButton type="button" variant="secondary" icon={GithubIcon} iconPosition="left">
                             Continue with GitHub
                         </CustomButton>
                         <CustomButton
                             type="button"
                             variant="secondary"
-                            icon={<Lock className="scale-[1.5]" />}
+                            icon={Lock}
                             iconPosition="left"
                             style={{ background: '#101319' }}
                         >

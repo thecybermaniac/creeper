@@ -14,10 +14,10 @@ const CustomButton = ({
     return (
         <Button
             {...props}
-            className={cn('flex h-14 w-full items-center justify-center gap-4 cursor-pointer', {
+            className={cn('flex h-14 w-full cursor-pointer items-center justify-center gap-4', {
                 'flex-row-reverse': iconPosition === 'left',
                 'opacity-65': loading || props.disabled,
-                className
+                className,
             })}
         >
             {loading ? (
@@ -39,7 +39,11 @@ const CustomButton = ({
             ) : (
                 <>
                     <span className="text-base font-bold">{children}</span>
-                    {icon && <span className="flex-shrink-0 w-4 h-5 scale-[1.3]"><Icon  /></span>}
+                    {icon && (
+                        <span className="h-5 w-4 flex-shrink-0 scale-[1.3]">
+                            <Icon />
+                        </span>
+                    )}
                 </>
             )}
         </Button>

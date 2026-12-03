@@ -86,7 +86,7 @@ const Register = () => {
                             Create Account
                         </CustomButton>
                         <AuthDivider />
-                        <CustomButton type="button" variant="secondary" icon={<GithubIcon className="scale-[1.5]" />} iconPosition="left">
+                        <CustomButton type="button" variant="secondary" icon={GithubIcon} iconPosition="left">
                             Continue with GitHub
                         </CustomButton>
                         <p className="text-center text-sm text-muted">
